@@ -1,0 +1,32 @@
+import { invoke } from "@tauri-apps/api/core";
+import type { Track } from "../model/types";
+import { convertFileSrc } from "@tauri-apps/api/core";
+import { appLocalDataDir, join } from "@tauri-apps/api/path";
+
+export function getTracks(): Promise<Track[]> {
+  return invoke<Track[]>("get_tracks");
+}
+
+export async function getTrackUrl(track: Track): Promise<string> {
+  const dir = await appLocalDataDir();
+  const path = await join(dir, "music", track.fileName);
+
+  return convertFileSrc(path);
+}
+
+export function importTrack(sourcePath: string): Promise<Track> {
+  return invoke<Track>("import_track", { sourcePath });
+}
+
+export function deleteTrack(id: string): Promise<void> {
+  return invoke<void>("delete_track", { id });
+}
+
+export async function getCoverUrl(track: Track): Promise<string | null> {
+  if (!track.coverFileName) return null;
+
+  const dir = await appLocalDataDir();
+  const path = await join(dir, "covers", track.coverFileName);
+
+  return convertFileSrc(path);
+}
