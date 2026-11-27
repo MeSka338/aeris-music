@@ -4,16 +4,19 @@ import { getTrackUrl } from "@/entities/track/api/library";
 import { getTracks } from "@/entities/track/api/library";
 import type { Track } from "@/entities/track/model/types";
 import type { AudioTrack } from "@/shared/lib/audio/types";
-import { MusicImport } from "@/features/MusicImport/MusicImport";
+import { MusicImport } from "@/features/music-import/ui/MusicImport";
 import { audioEngine } from "@/shared/lib/audio/audioEngineInstance";
 import { deleteTrack } from "@/entities/track/api/library";
 import { formatTime } from "@/shared/utils/formatTime";
 import { TrackCover } from "@/entities/track/ui/TrackCover";
+import { EditTrackForm } from "@/features/edit-track/ui/EditTrackForm";
 
 export function MusicLibrary() {
   const [tracks, setTracks] = useState<Track[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [editingTrack, setEditingTrack] = useState<Track | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -68,6 +71,16 @@ export function MusicLibrary() {
     }
   };
 
+  const normalizedQuery = searchQuery.trim().toLowerCase();
+
+  const filteredTracks = tracks.filter((track) => {
+    return (
+      track.title.toLowerCase().includes(normalizedQuery) ||
+      track.artist?.toLowerCase().includes(normalizedQuery) ||
+      track.album?.toLowerCase().includes(normalizedQuery)
+    );
+  });
+
   return (
     <section>
       <h2>Music Library</h2>
@@ -76,16 +89,29 @@ export function MusicLibrary() {
 
       {error && <p role="alert">Error: {error}</p>}
 
+      <input
+        type="search"
+        placeholder="Search tracks, artists, albums..."
+        value={searchQuery}
+        onChange={(event) => setSearchQuery(event.target.value)}
+      />
+
       {isLoading ? (
         <p>Loading library...</p>
       ) : tracks.length === 0 ? (
         <p>Your library is empty. Drag a song to import it.</p>
+      ) : filteredTracks.length === 0 ? (
+        <p>No tracks found.</p>
       ) : (
         <>
-          <p>{tracks.length} tracks</p>
+          <p>
+            {normalizedQuery
+              ? `${filteredTracks.length} of ${tracks.length} tracks`
+              : `${tracks.length} tracks`}
+          </p>
 
           <ul>
-            {tracks.map((track) => (
+            {filteredTracks.map((track) => (
               <li key={track.id}>
                 <TrackCover track={track} />
 
@@ -96,10 +122,30 @@ export function MusicLibrary() {
                 <span>{formatTime(track.duration)}</span>
 
                 <button onClick={() => handleDelete(track.id)}>Delete</button>
+                <button onClick={() => setEditingTrack(track)}>Edit</button>
               </li>
             ))}
           </ul>
         </>
+      )}
+
+      {editingTrack && (
+        <EditTrackForm
+          key={editingTrack.id}
+          track={editingTrack}
+          onCancel={() => setEditingTrack(null)}
+          onUpdated={(updatedTrack) => {
+            setTracks((previous) =>
+              previous.map((track) =>
+                track.id === updatedTrack.id ? updatedTrack : track,
+              ),
+            );
+
+            audioEngine.updateTrackTitle(updatedTrack.id, updatedTrack.title);
+
+            setEditingTrack(null);
+          }}
+        />
       )}
     </section>
   );

@@ -60,6 +60,22 @@ export class AudioEngine {
     return shuffled;
   }
 
+  updateTrackTitle(id: string, title: string): void {
+    this.queue = this.queue.map((track) =>
+      track.id === id ? { ...track, title } : track,
+    );
+
+    this.originalQueue = this.originalQueue.map((track) =>
+      track.id === id ? { ...track, title } : track,
+    );
+
+    if (this.getCurrentTrack()?.id === id) {
+      this.trackName = title;
+
+      this.audio.dispatchEvent(new Event("trackchange"));
+    }
+  }
+
   loadUrl(url: string, title: string): void {
     this.audio.pause();
     this.trackName = title;

@@ -1,5 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
-import type { Track } from "../model/types";
+import type { Track, UpdateTrackMetadata } from "../model/types";
 import { convertFileSrc } from "@tauri-apps/api/core";
 import { appLocalDataDir, join } from "@tauri-apps/api/path";
 
@@ -29,4 +29,24 @@ export async function getCoverUrl(track: Track): Promise<string | null> {
   const path = await join(dir, "covers", track.coverFileName);
 
   return convertFileSrc(path);
+}
+
+export function updateTrackMetadata(
+  id: string,
+  metadata: UpdateTrackMetadata,
+): Promise<Track> {
+  return invoke<Track>("update_track_metadata", {
+    id,
+    metadata,
+  });
+}
+
+export function updateTrackCover(
+  id: string,
+  sourcePath: string,
+): Promise<Track> {
+  return invoke<Track>("update_track_cover", {
+    id,
+    sourcePath,
+  });
 }

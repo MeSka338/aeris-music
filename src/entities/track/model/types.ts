@@ -9,3 +9,10 @@ export type Track = {
   duration: number;
   coverFileName: string | null;
 };
+
+export type UpdateTrackMetadata = {
+  title: string;
+  artist: string | null;
+  album: string | null;
+  genre: string | null;
+};

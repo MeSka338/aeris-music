@@ -1,8 +1,8 @@
 use lofty::file::{AudioFile, TaggedFileExt};
+use lofty::picture::MimeType;
 use lofty::probe::Probe;
 use lofty::tag::Accessor;
 use std::path::Path;
-use lofty::picture::MimeType;
 
 #[derive(Debug)]
 pub struct TrackMetadata {
@@ -21,10 +21,7 @@ pub fn read_metadata(path: &Path) -> Result<TrackMetadata, String> {
         .read()
         .map_err(|error| error.to_string())?;
 
-    let duration = tagged_file
-        .properties()
-        .duration()
-        .as_secs_f64();
+    let duration = tagged_file.properties().duration().as_secs_f64();
 
     let tag = tagged_file
         .primary_tag()
@@ -34,14 +31,14 @@ pub fn read_metadata(path: &Path) -> Result<TrackMetadata, String> {
         .and_then(|t| t.pictures().first())
         .map(|picture| picture.data().to_vec());
 
-        let cover_extension = tag
-    .and_then(|t| t.pictures().first())
-    .and_then(|picture| picture.mime_type())
-    .and_then(|mime| match mime {
-        MimeType::Jpeg => Some("jpg".to_string()),
-        MimeType::Png => Some("png".to_string()),
-        _ => None,
-    });
+    let cover_extension = tag
+        .and_then(|t| t.pictures().first())
+        .and_then(|picture| picture.mime_type())
+        .and_then(|mime| match mime {
+            MimeType::Jpeg => Some("jpg".to_string()),
+            MimeType::Png => Some("png".to_string()),
+            _ => None,
+        });
 
     Ok(TrackMetadata {
         title: tag.and_then(|t| t.title()).map(|v| v.into_owned()),
