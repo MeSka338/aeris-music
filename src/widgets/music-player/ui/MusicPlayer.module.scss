@@ -1,0 +1,22 @@
+.root {
+  position: relative;
+  width: 100%;
+  background: white;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 32px;
+  padding: 8px;
+}
+
+.controlsWrapper {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.trackTime {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+}
