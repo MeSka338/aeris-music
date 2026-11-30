@@ -2,6 +2,9 @@ import { useEffect, useState } from "react";
 import { formatTime } from "@/shared/utils/formatTime";
 import type { AudioState } from "@/shared/lib/audio/AudioEngine";
 import { audioEngine } from "@/shared/lib/audio/audioEngineInstance";
+import { getCoverUrl } from "@/entities/track/api/library";
+import { Icon } from "@/shared/ui/Icon";
+import { IconButton } from "@/shared/ui/IconButton";
 
 import s from "./MusicPlayer.module.scss";
 
@@ -18,10 +21,32 @@ const initialState: AudioState = {
 
 export const MusicPlayer = () => {
   const [audioState, setAudioState] = useState(initialState);
+  const [coverUrl, setCoverUrl] = useState<string | null>(null);
+  const currentTrack = audioEngine.getCurrentTrack();
+  const trackTitle = currentTrack?.title || "Unknown";
 
   useEffect(() => {
     return audioEngine.subscribe(setAudioState);
   }, []);
+
+  useEffect(() => {
+    let active = true;
+
+    if (!currentTrack) {
+      setCoverUrl(null);
+      return;
+    }
+
+    getCoverUrl(currentTrack)
+      .then((url) => {
+        if (active) setCoverUrl(url);
+      })
+      .catch(console.error);
+
+    return () => {
+      active = false;
+    };
+  }, [audioState.trackName, currentTrack]);
 
   const handlePlayPause = async () => {
     if (audioState.isPlaying) {
@@ -36,67 +61,93 @@ export const MusicPlayer = () => {
   };
 
   const handleRepeat = () => {
-    const mode = audioState.repeatMode;
+    audioEngine.setRepeatMode(audioState.repeatMode === "one" ? "off" : "one");
+  };
 
-    if (mode === "off") {
-      audioEngine.setRepeatMode("all");
-    } else if (mode === "all") {
-      audioEngine.setRepeatMode("one");
-    } else {
-      audioEngine.setRepeatMode("off");
+  const handlePrev = async () => {
+    await audioEngine.previous();
+  };
+
+  const handleNext = async () => {
+    await audioEngine.next();
+  };
+
+  const handleShufle = () => {
+    audioEngine.toggleShuffle();
+  };
+
+  const isSilent = audioState.isMuted || audioState.volume === 0;
+
+  const volumeIcon = isSilent
+    ? "volumeMuted"
+    : audioState.volume < 0.5
+      ? "volumeLow"
+      : "volume";
+
+  const handleVolumeChange = (volume: number) => {
+    audioEngine.setVolume(volume);
+
+    if (audioState.isMuted && volume > 0) {
+      audioEngine.toggleMute();
     }
   };
 
   return (
     <div className={s.root}>
       <div className={s.trackInfo}>
-        <img src="" className={s.trackCover} />
+        {coverUrl ? (
+          <img
+            src={coverUrl}
+            alt={`${trackTitle} cover`}
+            className={s.trackCover}
+          />
+        ) : (
+          <div className={s.trackCoverFallback} aria-label="No cover">
+            <Icon name="question" />
+          </div>
+        )}
         <div className={s.trackTitle}>
-          <p className={s.trackName}>{audioEngine.getState().trackName}</p>
-          <p className={s.trackAlbum}>album</p>
+          <p className={s.trackName}>{trackTitle}</p>
+          <p className={s.trackAlbum}>{currentTrack?.album ?? ""}</p>
         </div>
       </div>
       <div className={s.controlsWrapper}>
         <div className={s.controls}>
-          <button
-            onClick={async () => {
-              await audioEngine.previous();
-            }}
-          >
-            Previous
-          </button>
+          <IconButton
+            name="shuffle"
+            onClick={handleShufle}
+            aria-label="Shuffle"
+            aria-pressed={audioState.isShuffle}
+          />
+          <IconButton
+            name="prev"
+            onClick={handlePrev}
+            aria-label="Previous track"
+          />
 
-          <button
-            onClick={() => handlePlayPause()}
+          <IconButton
+            name={audioState.isPlaying ? "pause" : "play"}
+            variant="accent"
+            onClick={handlePlayPause}
             disabled={!audioState.trackName}
-          >
-            {audioState.isPlaying ? "Pause" : "Play"}
-          </button>
+            aria-label={audioState.isPlaying ? "Pause" : "Play"}
+          />
 
-          {/* <button
-            onClick={() => audioEngine.stop()}
-            disabled={!audioState.trackName}
-          >
-            Stop
-          </button> */}
-
-          <button
-            onClick={async () => {
-              await audioEngine.next();
-            }}
-          >
-            Next
-          </button>
-          <button onClick={handleRepeat}>
-            Repeat: {audioState.repeatMode}
-          </button>
-
-          <button onClick={() => audioEngine.toggleShuffle()}>
-            Shuffle: {audioState.isShuffle ? "On" : "Off"}
-          </button>
+          <IconButton
+            name="next"
+            onClick={handleNext}
+            aria-label="Next track"
+          />
+          <IconButton
+            name="repeat"
+            onClick={handleRepeat}
+            aria-label="Repeat current track"
+            aria-pressed={audioState.repeatMode === "one"}
+          />
         </div>
 
         <div className={s.trackTime}>
+          <p>{formatTime(audioState.currentTime)}</p>
           <input
             type="range"
             min={0}
@@ -107,34 +158,32 @@ export const MusicPlayer = () => {
             onChange={(event) => audioEngine.seek(Number(event.target.value))}
           />
 
-          <p>
-            {formatTime(audioState.currentTime)} /{" "}
-            {formatTime(audioState.duration)}
-          </p>
+          <p>{formatTime(audioState.duration)}</p>
         </div>
       </div>
-
       <div className={s.volumeControls}>
-        <button
+        <IconButton
+          name={volumeIcon}
+          aria-label={audioState.isMuted ? "Unmute" : "Mute"}
           onClick={() => {
             audioEngine.toggleMute();
           }}
-        >
-          {audioState.isMuted ? "Unmute" : "Mute"}
-        </button>
+        />
 
         <input
           type="range"
           min={0}
           max={100}
           step={1}
-          value={Math.round(audioState.volume * 100)}
+          value={Math.round((audioState.isMuted ? 0 : audioState.volume) * 100)}
           onChange={(event) => {
-            audioEngine.setVolume(Number(event.target.value) / 100);
+            handleVolumeChange(Number(event.target.value) / 100);
           }}
         />
 
-        <span>{Math.round(audioState.volume * 100)}%</span>
+        <span>
+          {Math.round((audioState.isMuted ? 0 : audioState.volume) * 100)}%
+        </span>
       </div>
     </div>
   );

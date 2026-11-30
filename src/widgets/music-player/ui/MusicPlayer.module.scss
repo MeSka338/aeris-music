@@ -1,22 +1,58 @@
 .root {
   position: relative;
   width: 100%;
-  background: white;
+  background: var(--color-panel);
   display: flex;
   align-items: center;
-  justify-content: center;
+  justify-content: space-between;
   gap: 32px;
   padding: 8px;
 }
 
 .controlsWrapper {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
   display: flex;
   flex-direction: column;
   align-items: center;
 }
 
+.controls {
+  display: flex;
+  gap: 12px;
+}
+
+.trackInfo {
+  display: flex;
+}
+
 .trackTime {
   display: flex;
-  flex-direction: column;
+  gap: 8px;
   width: 100%;
+}
+
+.trackCover {
+  width: 56px;
+  height: 56px;
+  border-radius: 8px;
+  object-fit: cover;
+}
+
+.trackCoverFallback {
+  width: 56px;
+  height: 56px;
+  border-radius: 8px;
+  display: grid;
+  place-items: center;
+  background: var(--color-raised);
+  color: var(--color-muted);
+}
+
+.trackTitle {
+  margin-top: 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
 }

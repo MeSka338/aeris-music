@@ -1,10 +1,10 @@
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { getTrackUrl } from "@/entities/track/api/library";
 
 import { getTracks } from "@/entities/track/api/library";
 import type { Track } from "@/entities/track/model/types";
 import type { AudioTrack } from "@/shared/lib/audio/types";
-import { MusicImport } from "@/features/music-import/ui/MusicImport";
+// import { MusicImport } from "@/features/music-import/ui/MusicImport";
 import { audioEngine } from "@/shared/lib/audio/audioEngineInstance";
 import { deleteTrack } from "@/entities/track/api/library";
 import { formatTime } from "@/shared/utils/formatTime";
@@ -37,16 +37,15 @@ export function MusicLibrary() {
     };
   }, []);
 
-  const handleImported = useCallback((track: Track) => {
-    setTracks((previous) => [...previous, track]);
-  }, []);
+  // const handleImported = useCallback((track: Track) => {
+  //   setTracks((previous) => [...previous, track]);
+  // }, []);
 
   const handlePlay = async (track: Track) => {
     try {
       const queue: AudioTrack[] = await Promise.all(
         tracks.map(async (item) => ({
-          id: item.id,
-          title: item.title,
+          ...item,
           src: await getTrackUrl(item),
         })),
       );

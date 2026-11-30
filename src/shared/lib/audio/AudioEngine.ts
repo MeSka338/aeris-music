@@ -33,18 +33,6 @@ export class AudioEngine {
       return;
     }
 
-    const isLastTrack = this.queueIndex === this.queue.length - 1;
-
-    if (this.repeatMode === "all" && isLastTrack) {
-      const firstTrack = this.queue[0];
-
-      if (firstTrack) {
-        await this.playTrack(firstTrack.id);
-      }
-
-      return;
-    }
-
     await this.next();
   }
 
