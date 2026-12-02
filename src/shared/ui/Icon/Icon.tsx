@@ -1,3 +1,4 @@
+import { Music } from "./Icons/Music";
 import { Next } from "./Icons/Next";
 import { Pause } from "./Icons/Pause";
 import { Play } from "./Icons/Play";
@@ -16,6 +17,7 @@ const icons = {
   play: Play,
   prev: Prev,
   question: Question,
+  music: Music,
   repeat: Repeat,
   shuffle: Shuffle,
   volume: Volume,

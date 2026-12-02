@@ -1,0 +1,26 @@
+.root {
+  position: absolute;
+  left: 50%;
+  gap: 16px;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.controls {
+  display: flex;
+  gap: 12px;
+}
+
+.trackTime {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 334px;
+
+  span {
+    font-size: 11px;
+    color: var(--color-muted);
+  }
+}

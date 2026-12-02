@@ -1,0 +1,13 @@
+.root {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+
+  span {
+    width: 26px;
+  }
+}
+
+.button {
+  flex-grow: 1;
+}

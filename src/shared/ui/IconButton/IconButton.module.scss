@@ -9,6 +9,10 @@
   cursor: pointer;
   background: var(--color-raised);
   color: var(--color-text);
+  transition:
+    background-color 0.2s ease,
+    color 0.2s ease,
+    transform 0.15s ease;
 
   &:focus-visible {
     outline: 2px solid var(--color-accent);
@@ -20,16 +24,49 @@
     color: var(--color-muted);
     cursor: not-allowed;
     opacity: 1;
+    transform: none;
   }
 }
 
 .variant {
   &_default {
+    &:not(:disabled) {
+      &:hover {
+        background: color-mix(in srgb, var(--color-raised) 85%, white);
+      }
+
+      &[aria-pressed="true"] {
+        color: var(--color-accent);
+        background: color-mix(
+          in srgb,
+          var(--color-raised) 85%,
+          var(--color-accent)
+        );
+      }
+
+      &:active {
+        transform: scale(0.94);
+      }
+    }
   }
 
   &_accent {
     background: var(--color-accent);
     color: var(--color-panel);
+
+    &:not(:disabled) {
+      &:hover {
+        background: color-mix(in srgb, var(--color-accent) 85%, white);
+      }
+
+      &[aria-pressed="true"] {
+        background: color-mix(in srgb, var(--color-accent) 80%, black);
+      }
+
+      &:active {
+        transform: scale(0.94);
+      }
+    }
   }
 }
 

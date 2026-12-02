@@ -9,11 +9,13 @@ type IconButtonProps = Omit<
 > & {
   name: IconName;
   variant?: "default" | "accent";
+  active?: boolean;
 };
 
 export const IconButton = ({
   name,
   variant = "default",
+  active,
   className,
   type = "button",
   ...props
@@ -23,7 +25,12 @@ export const IconButton = ({
     .join(" ");
 
   return (
-    <button type={type} className={buttonClassName} {...props}>
+    <button
+      type={type}
+      className={buttonClassName}
+      {...props}
+      aria-pressed={active}
+    >
       <Icon name={name} className={s.icon} />
     </button>
   );
