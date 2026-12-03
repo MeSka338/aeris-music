@@ -8,6 +8,8 @@ pnpm-debug.log*
 lerna-debug.log*
 
 node_modules
+.tools/yt-dlp/
+.tools/deno/
 dist
 dist-ssr
 *.local

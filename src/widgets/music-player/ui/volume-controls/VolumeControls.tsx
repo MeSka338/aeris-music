@@ -35,6 +35,5 @@ export const VolumeControls = ({
       value={volumePercent}
       onChange={onVolumeChange}
     />
-    <span className={s.value}>{volumePercent}%</span>
   </div>
 );

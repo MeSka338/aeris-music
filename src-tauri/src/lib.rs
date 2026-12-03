@@ -1,3 +1,4 @@
+mod downloader;
 mod library;
 mod metadata;
 
@@ -14,6 +15,9 @@ pub fn run() {
             library::delete_track,
             library::update_track_metadata,
             library::update_track_cover,
+            downloader::download_youtube,
+            downloader::save_youtube_track,
+            downloader::discard_youtube_download,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

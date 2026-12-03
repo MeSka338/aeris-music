@@ -1,1 +1,1 @@
-export { MusicImport } from "@/features/music-import/ui/MusicImport";
+export { AddMusicModal } from "./AddMusicModal";

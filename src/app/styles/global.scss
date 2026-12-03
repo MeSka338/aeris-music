@@ -15,8 +15,15 @@
   box-sizing: border-box;
 }
 
+html,
+body,
+#root {
+  height: 100%;
+}
+
 body {
   margin: 0;
+  overflow: hidden;
   font-family: "Inter", sans-serif;
   background-color: var(--color-bg);
   color: var(--color-text);

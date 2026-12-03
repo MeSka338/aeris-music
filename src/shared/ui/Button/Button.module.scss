@@ -1,0 +1,85 @@
+.root {
+  display: inline-flex;
+  min-height: 36px;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 9px;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color 160ms ease,
+    color 160ms ease,
+    outline-color 160ms ease,
+    transform 100ms ease;
+
+  &:focus-visible {
+    outline: 2px solid var(--color-text);
+    outline-offset: 2px;
+  }
+
+  &:active:not(:disabled) {
+    transform: scale(0.98);
+  }
+
+  &:disabled {
+    cursor: not-allowed;
+  }
+}
+
+.variant_primary {
+  background: var(--color-accent);
+  color: var(--color-bg);
+
+  &:hover:not(:disabled):not(.error) {
+    background: color-mix(in srgb, var(--color-accent) 78%, white);
+  }
+
+  &:active:not(:disabled):not(.error) {
+    background: color-mix(in srgb, var(--color-accent) 78%, black);
+  }
+
+  &:disabled {
+    background: color-mix(in srgb, var(--color-accent) 38%, var(--color-bg));
+    color: color-mix(in srgb, var(--color-bg) 55%, white);
+  }
+}
+
+.variant_default {
+  background: var(--color-raised);
+  color: var(--color-text);
+
+  &:hover:not(:disabled):not(.error) {
+    background: color-mix(in srgb, var(--color-raised) 78%, white);
+  }
+
+  &:active:not(:disabled):not(.error) {
+    background: color-mix(in srgb, var(--color-raised) 78%, black);
+  }
+
+  &:disabled {
+    color: var(--color-muted);
+    opacity: 0.55;
+  }
+}
+
+.error {
+  background: #ffb1ac;
+  color: #171d20;
+
+  &:hover:not(:disabled) {
+    background: color-mix(in srgb, #ffb1ac 85%, white);
+  }
+}
+
+.icon {
+  width: 20px;
+  height: 20px;
+  flex: 0 0 auto;
+}

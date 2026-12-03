@@ -229,7 +229,7 @@ pub fn import_track(app: tauri::AppHandle, source_path: String) -> Result<Track,
     };
 
     // 7. Обновляем JSON
-    tracks.push(track.clone());
+    tracks.insert(0, track.clone());
 
     let json = serde_json::to_string_pretty(&tracks).map_err(|error| error.to_string())?;
 

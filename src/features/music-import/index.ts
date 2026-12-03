@@ -1,1 +1,1 @@
-export { MusicImport } from "./ui";
+export { AddMusicModal } from "./ui";

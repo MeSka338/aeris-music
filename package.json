@@ -7,6 +7,7 @@
     "dev": "vite",
     "build": "tsc && vite build",
     "preview": "vite preview",
+    "test:downloads": "node --test tests/downloader.test.cjs",
     "tauri": "tauri"
   },
   "dependencies": {
@@ -15,9 +16,11 @@
     "@tauri-apps/plugin-fs": "~2.7.1",
     "@tauri-apps/plugin-opener": "^2",
     "react": "^19.1.0",
-    "react-dom": "^19.1.0"
+    "react-dom": "^19.1.0",
+    "react-hook-form": "^7.92.0"
   },
   "devDependencies": {
+    "@rolldown/binding-darwin-arm64": "1.2.19",
     "@tauri-apps/cli": "^2",
     "@types/node": "^26.6.6",
     "@types/react": "^19.1.8",
