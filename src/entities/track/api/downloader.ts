@@ -4,14 +4,28 @@ import type { Track, UpdateTrackMetadata } from "../model/types";
 
 export type DownloadDestination = "library" | "folder" | "both";
 export type CookiesBrowser =
-  | "brave" | "chrome" | "chromium" | "edge" | "firefox"
-  | "opera" | "safari" | "vivaldi" | "whale";
+  | "brave"
+  | "chrome"
+  | "chromium"
+  | "edge"
+  | "firefox"
+  | "opera"
+  | "safari"
+  | "vivaldi"
+  | "whale";
 
 export type DownloadItem = {
   id: string;
   title: string;
   percent: number;
-  status: "queued" | "downloading" | "processing" | "ready" | "failed" | "saved" | "removed";
+  status:
+    | "queued"
+    | "downloading"
+    | "processing"
+    | "ready"
+    | "failed"
+    | "saved"
+    | "removed";
   error: string | null;
   track: Track | null;
   coverPath: string | null;
@@ -24,24 +38,46 @@ export type YoutubeDownloadProgress = {
   item: DownloadItem | null;
 };
 
-export const listenYoutubeDownloadProgress = (callback: (progress: YoutubeDownloadProgress) => void) =>
-  listen<YoutubeDownloadProgress>("youtube-download-progress", (event) => callback(event.payload));
+export const listenYoutubeDownloadProgress = (
+  callback: (progress: YoutubeDownloadProgress) => void,
+) =>
+  listen<YoutubeDownloadProgress>("youtube-download-progress", (event) =>
+    callback(event.payload),
+  );
 
-export function downloadYoutube(sessionId: string, url: string, cookiesBrowser?: CookiesBrowser) {
+export function downloadYoutube(
+  sessionId: string,
+  url: string,
+  cookiesBrowser?: CookiesBrowser,
+) {
   return invoke<YoutubeDownloadResult>("download_youtube", {
-    sessionId, url, cookiesBrowser: cookiesBrowser ?? null,
+    sessionId,
+    url,
+    cookiesBrowser: cookiesBrowser ?? null,
   });
 }
 
 export function saveYoutubeTrack(
-  sessionId: string, itemId: string, metadata: UpdateTrackMetadata,
-  coverPath: string | null, destination: DownloadDestination, folderPath: string,
+  sessionId: string,
+  itemId: string,
+  metadata: UpdateTrackMetadata,
+  coverPath: string | null,
+  destination: DownloadDestination,
+  folderPath: string,
 ) {
   return invoke<Track | null>("save_youtube_track", {
-    sessionId, itemId, metadata, coverPath, destination, folderPath: folderPath || null,
+    sessionId,
+    itemId,
+    metadata,
+    coverPath,
+    destination,
+    folderPath: folderPath || null,
   });
 }
 
 export function discardYoutubeDownload(sessionId: string, itemId?: string) {
-  return invoke<void>("discard_youtube_download", { sessionId, itemId: itemId ?? null });
+  return invoke<void>("discard_youtube_download", {
+    sessionId,
+    itemId: itemId ?? null,
+  });
 }

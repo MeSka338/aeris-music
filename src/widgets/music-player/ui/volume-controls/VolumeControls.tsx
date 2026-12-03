@@ -22,11 +22,11 @@ export const VolumeControls = ({
   onVolumeChange,
 }: VolumeControlsProps) => {
   const muteButton = (
-      <IconButton
-        name={icon}
-        aria-label={isMuted ? "Unmute" : "Mute"}
-        onClick={onToggleMute}
-      />
+    <IconButton
+      name={icon}
+      aria-label={isMuted ? "Unmute" : "Mute"}
+      onClick={onToggleMute}
+    />
   );
   const slider = (
     <RangeSlider

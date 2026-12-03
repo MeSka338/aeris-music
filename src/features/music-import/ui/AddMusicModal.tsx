@@ -29,12 +29,15 @@ export function AddMusicModal({ onClose, onImported }: AddMusicModalProps) {
     issueFiles,
   } = useMusicImport(onImported);
 
-
   return (
     <Modal
       onClose={onClose}
       labelledBy="add-music-title"
-      className={clsx(s.modal, phase !== "selecting" && s.processingModal, phase === "completed" && s.resultModal)}
+      className={clsx(
+        s.modal,
+        phase !== "selecting" && s.processingModal,
+        phase === "completed" && s.resultModal,
+      )}
     >
       <ImportHeader
         phase={phase}
@@ -51,10 +54,7 @@ export function AddMusicModal({ onClose, onImported }: AddMusicModalProps) {
         />
       )}
       {phase === "importing" && (
-        <ImportProgress
-          files={files}
-          completedCount={completedCount}
-        />
+        <ImportProgress files={files} completedCount={completedCount} />
       )}
       {phase === "completed" && (
         <ImportResult

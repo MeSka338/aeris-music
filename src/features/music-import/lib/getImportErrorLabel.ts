@@ -7,4 +7,3 @@ export const getImportErrorLabel = (file: ImportFile) => {
   }
   return file.error || "Не удалось добавить файл.";
 };
-

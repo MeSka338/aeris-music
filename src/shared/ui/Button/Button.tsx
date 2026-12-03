@@ -20,7 +20,12 @@ export const Button = ({
   "aria-invalid": ariaInvalid,
   ...props
 }: ButtonProps) => {
-  const classes = clsx(s.root, s[`variant_${variant}`], error && s.error, className);
+  const classes = clsx(
+    s.root,
+    s[`variant_${variant}`],
+    error && s.error,
+    className,
+  );
 
   return (
     <button

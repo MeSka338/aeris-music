@@ -5,26 +5,41 @@ export function useTrackSelection(visibleIds: string[]) {
   const [anchorId, setAnchorId] = useState<string | null>(null);
   const resetAnchor = () => setAnchorId(null);
   const toggleMode = () => {
-    setIsSelectionMode((enabled) => !enabled); setSelectedIds(new Set()); resetAnchor();
+    setIsSelectionMode((enabled) => !enabled);
+    setSelectedIds(new Set());
+    resetAnchor();
   };
   const removeIds = (ids: Set<string>) => {
-    setSelectedIds((previous) => new Set([...previous].filter((id) => !ids.has(id))));
+    setSelectedIds(
+      (previous) => new Set([...previous].filter((id) => !ids.has(id))),
+    );
     if (anchorId && ids.has(anchorId)) resetAnchor();
   };
   const toggle = (id: string, shiftKey: boolean) => {
     const anchor = visibleIds.indexOf(anchorId ?? "");
     const target = visibleIds.indexOf(id);
     if (shiftKey && anchor !== -1 && target !== -1) {
-      const range = visibleIds.slice(Math.min(anchor, target), Math.max(anchor, target) + 1);
+      const range = visibleIds.slice(
+        Math.min(anchor, target),
+        Math.max(anchor, target) + 1,
+      );
       setSelectedIds((previous) => new Set([...previous, ...range]));
       return;
     }
     setAnchorId(id);
     setSelectedIds((previous) => {
       const next = new Set(previous);
-      if (next.has(id)) next.delete(id); else next.add(id);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
       return next;
     });
   };
-  return { selectedIds, isSelectionMode, toggleMode, toggle, resetAnchor, removeIds };
+  return {
+    selectedIds,
+    isSelectionMode,
+    toggleMode,
+    toggle,
+    resetAnchor,
+    removeIds,
+  };
 }

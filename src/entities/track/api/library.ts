@@ -19,7 +19,9 @@ export function deleteTrack(id: string): Promise<void> {
   return invoke<void>("delete_track", { id });
 }
 
-export async function getCoverUrl(track: Pick<Track, "coverFileName">): Promise<string | null> {
+export async function getCoverUrl(
+  track: Pick<Track, "coverFileName">,
+): Promise<string | null> {
   if (!track.coverFileName) return null;
 
   return getLibraryFileUrl("covers", track.coverFileName);
@@ -45,7 +47,10 @@ export function updateTrackCover(
   });
 }
 
-async function getLibraryFileUrl(directory: "music" | "covers", fileName: string) {
+async function getLibraryFileUrl(
+  directory: "music" | "covers",
+  fileName: string,
+) {
   const dir = await appLocalDataDir();
   return convertFileSrc(await join(dir, directory, fileName));
 }

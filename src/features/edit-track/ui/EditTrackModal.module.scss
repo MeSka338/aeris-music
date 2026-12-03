@@ -1,4 +1,16 @@
-.modal { width: min(632px, 100%); }
-.form { display: flex; flex-direction: column; gap: 20px; }
-.cancelButton { width: 128px; height: 42px; }
-.saveButton { width: 160px; height: 42px; }
+.modal {
+  width: min(632px, 100%);
+}
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+.cancelButton {
+  width: 128px;
+  height: 42px;
+}
+.saveButton {
+  width: 160px;
+  height: 42px;
+}

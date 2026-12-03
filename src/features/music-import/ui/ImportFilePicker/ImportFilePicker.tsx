@@ -37,11 +37,7 @@ export function ImportFilePicker({
       </p>
       <ErrorMessage message={dialogError} />
       <ModalActions className={s.actions}>
-        <Button
-          variant="default"
-          onClick={onClose}
-          className={s.closeButton}
-        >
+        <Button variant="default" onClick={onClose} className={s.closeButton}>
           Отмена
         </Button>
       </ModalActions>

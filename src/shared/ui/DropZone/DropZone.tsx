@@ -25,7 +25,10 @@ export function DropZone({
   className,
 }: DropZoneProps) {
   return (
-    <div ref={ref} className={clsx(s.dropZone, isDragging && s.dragging, className)}>
+    <div
+      ref={ref}
+      className={clsx(s.dropZone, isDragging && s.dragging, className)}
+    >
       <Icon name="upload" className={s.uploadIcon} />
       <strong>{title}</strong>
       <span>{description}</span>

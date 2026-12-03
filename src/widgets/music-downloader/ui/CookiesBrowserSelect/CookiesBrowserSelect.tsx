@@ -1,6 +1,14 @@
 import type { CookiesBrowser } from "@/entities/track/api/downloader";
 import s from "./CookiesBrowserSelect.module.scss";
-export function CookiesBrowserSelect({ value, onChange, disabled }: { value: CookiesBrowser | ""; onChange: (value: CookiesBrowser | "") => void; disabled: boolean }) {
+export function CookiesBrowserSelect({
+  value,
+  onChange,
+  disabled,
+}: {
+  value: CookiesBrowser | "";
+  onChange: (value: CookiesBrowser | "") => void;
+  disabled: boolean;
+}) {
   return (
     <label className={s.browserField}>
       <span>Авторизация YouTube (необязательно)</span>
@@ -24,7 +32,8 @@ export function CookiesBrowserSelect({ value, onChange, disabled }: { value: Coo
         <option value="whale">Whale</option>
       </select>
       <small>
-        Cookies будут прочитаны из выбранного браузера только при запуске загрузки.
+        Cookies будут прочитаны из выбранного браузера только при запуске
+        загрузки.
       </small>
     </label>
   );

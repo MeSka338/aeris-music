@@ -10,6 +10,11 @@ export const Pause = ({ className }: IconType) => (
     xmlns="http://www.w3.org/2000/svg"
     aria-hidden="true"
   >
-    <path d="M6.667 4.167v11.666M13.333 4.167v11.666" stroke="currentColor" strokeWidth="4" strokeLinecap="round" />
+    <path
+      d="M6.667 4.167v11.666M13.333 4.167v11.666"
+      stroke="currentColor"
+      strokeWidth="4"
+      strokeLinecap="round"
+    />
   </svg>
 );

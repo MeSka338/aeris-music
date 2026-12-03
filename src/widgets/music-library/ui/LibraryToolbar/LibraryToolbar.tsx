@@ -1,8 +1,24 @@
 import { TextField } from "@/shared/ui/TextField";
 import { Button } from "@/shared/ui/Button";
 import s from "./LibraryToolbar.module.scss";
-type Props = { searchQuery: string; selectedCount: number; isSelectionMode: boolean; onSearchChange: (value: string) => void; onAdd: () => void; onDeleteSelected: () => void; onToggleSelection: () => void };
-export function LibraryToolbar({ searchQuery, selectedCount, isSelectionMode, onSearchChange, onAdd, onDeleteSelected, onToggleSelection }: Props) {
+type Props = {
+  searchQuery: string;
+  selectedCount: number;
+  isSelectionMode: boolean;
+  onSearchChange: (value: string) => void;
+  onAdd: () => void;
+  onDeleteSelected: () => void;
+  onToggleSelection: () => void;
+};
+export function LibraryToolbar({
+  searchQuery,
+  selectedCount,
+  isSelectionMode,
+  onSearchChange,
+  onAdd,
+  onDeleteSelected,
+  onToggleSelection,
+}: Props) {
   return (
     <div className={s.toolbar}>
       <TextField
@@ -27,10 +43,7 @@ export function LibraryToolbar({ searchQuery, selectedCount, isSelectionMode, on
           Удалить выбранные ({selectedCount})
         </Button>
       )}
-      <Button
-        onClick={onToggleSelection}
-        aria-pressed={isSelectionMode}
-      >
+      <Button onClick={onToggleSelection} aria-pressed={isSelectionMode}>
         {isSelectionMode ? "Отмена" : "Выбрать"}
       </Button>
     </div>

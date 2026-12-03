@@ -88,20 +88,44 @@
   opacity: 1;
 }
 
-
 @media (max-width: 1100px) {
-  .root { grid-template-columns: 24px 48px minmax(0, 1fr) 48px 44px; gap: 12px; }
-  .album { display: none; }
-  .cover { width: 44px; height: 44px; }
+  .root {
+    grid-template-columns: 24px 48px minmax(0, 1fr) 48px 44px;
+    gap: 12px;
+  }
+  .album {
+    display: none;
+  }
+  .cover {
+    width: 44px;
+    height: 44px;
+  }
 }
 @media (max-width: 560px) {
-  .root { grid-template-columns: 20px 40px minmax(0, 1fr) 44px; gap: 8px; padding: 8px 0; }
-  .duration { display: none; }
-  .cover { width: 40px; height: 40px; }
-  .title { font-size: 13px; }
-  .artist { font-size: 11px; }
-  .moreButton { opacity: 1; }
+  .root {
+    grid-template-columns: 20px 40px minmax(0, 1fr) 44px;
+    gap: 8px;
+    padding: 8px 0;
+  }
+  .duration {
+    display: none;
+  }
+  .cover {
+    width: 40px;
+    height: 40px;
+  }
+  .title {
+    font-size: 13px;
+  }
+  .artist {
+    font-size: 11px;
+  }
+  .moreButton {
+    opacity: 1;
+  }
 }
 @media (hover: none), (pointer: coarse) {
-  .moreButton { opacity: 1; }
+  .moreButton {
+    opacity: 1;
+  }
 }

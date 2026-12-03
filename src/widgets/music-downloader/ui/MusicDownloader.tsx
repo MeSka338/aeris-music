@@ -8,7 +8,14 @@ export function MusicDownloader({ isActive = true }: { isActive?: boolean }) {
   const session = useDownloadSession(form.settings);
   return (
     <section className={s.root} hidden={!isActive}>
-      <header className={s.pageHeader}><span className={s.eyebrow}>МУЗЫКА</span><h1>Скачать музыку</h1><p>Добавьте аудио из YouTube в свою коллекцию или сохраните на устройстве.</p></header>
+      <header className={s.pageHeader}>
+        <span className={s.eyebrow}>МУЗЫКА</span>
+        <h1>Скачать музыку</h1>
+        <p>
+          Добавьте аудио из YouTube в свою коллекцию или сохраните на
+          устройстве.
+        </p>
+      </header>
       <DownloadForm
         settings={form.settings}
         onChange={form.update}
@@ -20,17 +27,19 @@ export function MusicDownloader({ isActive = true }: { isActive?: boolean }) {
         onOpenQueue={session.openQueue}
         onDownload={session.handleDownload}
       />
-      {session.isQueueOpen && isActive && session.sessionId && <DownloadQueueModal
-        items={session.items}
-        isDownloading={session.isDownloading}
-        isSaving={session.isSaving}
-        destination={form.settings.destination}
-        error={session.error}
-        onChange={session.updateItem}
-        onRemove={session.handleRemove}
-        onSave={() => void session.handleSave()}
-        onClose={() => void session.handleCloseQueue()}
-      />}
+      {session.isQueueOpen && isActive && session.sessionId && (
+        <DownloadQueueModal
+          items={session.items}
+          isDownloading={session.isDownloading}
+          isSaving={session.isSaving}
+          destination={form.settings.destination}
+          error={session.error}
+          onChange={session.updateItem}
+          onRemove={session.handleRemove}
+          onSave={() => void session.handleSave()}
+          onClose={() => void session.handleCloseQueue()}
+        />
+      )}
     </section>
   );
 }

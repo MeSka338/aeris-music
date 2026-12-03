@@ -22,10 +22,21 @@
 }
 
 @media (max-width: 760px) {
-  .toolbar { gap: 12px; padding: 16px; }
-  .searchField { flex-basis: 100%; }
+  .toolbar {
+    gap: 12px;
+    padding: 16px;
+  }
+  .searchField {
+    flex-basis: 100%;
+  }
 }
 @media (max-width: 560px) {
-  .toolbar { gap: 8px; padding: 12px; }
-  .addButton { flex: 1 1 auto; width: auto; }
+  .toolbar {
+    gap: 8px;
+    padding: 12px;
+  }
+  .addButton {
+    flex: 1 1 auto;
+    width: auto;
+  }
 }

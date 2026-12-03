@@ -13,7 +13,11 @@ export function useMusicImport(onImported: (tracks: Track[]) => void) {
   const processingRef = useRef(false);
 
   const updateFile = (index: number, patch: Partial<ImportFile>) => {
-    setFiles((previous) => previous.map((file, fileIndex) => fileIndex === index ? { ...file, ...patch } : file));
+    setFiles((previous) =>
+      previous.map((file, fileIndex) =>
+        fileIndex === index ? { ...file, ...patch } : file,
+      ),
+    );
   };
 
   const startImport = useCallback(
@@ -22,13 +26,11 @@ export function useMusicImport(onImported: (tracks: Track[]) => void) {
       processingRef.current = true;
       setDialogError(null);
       setFiles(
-        paths.map(
-          (path): ImportFile => ({
-            path,
-            name: getFileName(path),
-            status: "waiting",
-          }),
-        ),
+        paths.map((path): ImportFile => ({
+          path,
+          name: getFileName(path),
+          status: "waiting",
+        })),
       );
       const importedTracks: Track[] = [];
       for (const [index, path] of paths.entries()) {

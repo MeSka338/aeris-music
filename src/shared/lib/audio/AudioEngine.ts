@@ -159,7 +159,9 @@ export class AudioEngine {
   private buildQueue(tracks: AudioTrack[], selectedId?: string): AudioTrack[] {
     if (!this.isShuffle) return [...tracks];
     const selected = tracks.find((track) => track.id === selectedId);
-    const remaining = this.shuffleQueue(tracks.filter((track) => track.id !== selectedId));
+    const remaining = this.shuffleQueue(
+      tracks.filter((track) => track.id !== selectedId),
+    );
     return selected ? [selected, ...remaining] : remaining;
   }
 

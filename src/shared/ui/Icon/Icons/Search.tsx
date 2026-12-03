@@ -10,7 +10,13 @@ export const Search = ({ className }: IconType) => (
     xmlns="http://www.w3.org/2000/svg"
     aria-hidden="true"
   >
-    <circle cx="8.75" cy="8.75" r="5.75" stroke="currentColor" strokeWidth="1.7" />
+    <circle
+      cx="8.75"
+      cy="8.75"
+      r="5.75"
+      stroke="currentColor"
+      strokeWidth="1.7"
+    />
     <path
       d="m13 13 4 4"
       stroke="currentColor"

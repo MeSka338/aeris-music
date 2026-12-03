@@ -2,7 +2,15 @@ import type { Track } from "@/entities/track/model/types";
 import { TrackCover } from "@/entities/track/ui/TrackCover";
 import { Button } from "@/shared/ui/Button";
 import s from "./TrackCoverEditor.module.scss";
-export function TrackCoverEditor({ track, coverUrl, onSelectCover }: { track: Track; coverUrl?: string | null; onSelectCover: () => Promise<void> }) {
+export function TrackCoverEditor({
+  track,
+  coverUrl,
+  onSelectCover,
+}: {
+  track: Track;
+  coverUrl?: string | null;
+  onSelectCover: () => Promise<void>;
+}) {
   return (
     <div className={s.coverSection}>
       <div className={s.coverPreview}>

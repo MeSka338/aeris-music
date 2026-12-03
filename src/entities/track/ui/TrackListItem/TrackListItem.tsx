@@ -33,7 +33,6 @@ export const TrackListItem = ({
   onSelectionChange,
   isSelectionMode,
 }: TrackListItemProps) => {
-
   return (
     <li className={clsx(s.root, isActive && s.active)}>
       <span className={s.trackNumber}>{index + 1}</span>
@@ -49,11 +48,7 @@ export const TrackListItem = ({
         </button>
       </div>
       <div className={s.trackInfo}>
-        <button
-          className={s.title}
-          type="button"
-          onClick={onPlay}
-        >
+        <button className={s.title} type="button" onClick={onPlay}>
           {track.title}
         </button>
         <span className={s.artist}>{track.artist ?? "Unknown artist"}</span>

@@ -8,20 +8,38 @@ import { DownloadDestinationPicker } from "../DownloadDestinationPicker";
 import { FolderPicker } from "../FolderPicker";
 import s from "./DownloadForm.module.scss";
 type Props = {
-  settings: DownloadSettings; disabled: boolean; isDownloading: boolean; error: string | null; summary: string | null;
-  onChange: (patch: Partial<DownloadSettings>) => void; onChooseFolder: () => Promise<void>; onOpenQueue: () => void; onDownload: () => Promise<void>
+  settings: DownloadSettings;
+  disabled: boolean;
+  isDownloading: boolean;
+  error: string | null;
+  summary: string | null;
+  onChange: (patch: Partial<DownloadSettings>) => void;
+  onChooseFolder: () => Promise<void>;
+  onOpenQueue: () => void;
+  onDownload: () => Promise<void>;
 };
-export function DownloadForm({ settings, disabled, isDownloading, error, summary, onChange, onChooseFolder, onOpenQueue, onDownload }: Props) {
+export function DownloadForm({
+  settings,
+  disabled,
+  isDownloading,
+  error,
+  summary,
+  onChange,
+  onChooseFolder,
+  onOpenQueue,
+  onDownload,
+}: Props) {
   const { url, destination, cookiesBrowser } = settings;
   const needsFolder = destination !== "library";
   const { folderPath } = settings;
   return (
     <div className={s.form}>
-
       <fieldset className={s.platformFieldset}>
         <legend>Платформа</legend>
         <div className={clsx(s.platformCard, s.platformActive)}>
-          <span className={s.youtubeMark} aria-hidden="true">▶</span>
+          <span className={s.youtubeMark} aria-hidden="true">
+            ▶
+          </span>
           <span>
             <strong>YouTube</strong>
             <small>Видео и плейлисты</small>
@@ -39,7 +57,9 @@ export function DownloadForm({ settings, disabled, isDownloading, error, summary
         disabled={disabled}
         required
       />
-      <p className={s.hint}>Можно вставить ссылку на отдельное видео или плейлист.</p>
+      <p className={s.hint}>
+        Можно вставить ссылку на отдельное видео или плейлист.
+      </p>
 
       <CookiesBrowserSelect
         value={cookiesBrowser}
@@ -51,18 +71,27 @@ export function DownloadForm({ settings, disabled, isDownloading, error, summary
         onChange={(destination) => onChange({ destination })}
         disabled={disabled}
       />
-      {needsFolder && <FolderPicker
-        folderPath={folderPath}
-        onChoose={onChooseFolder}
-        disabled={disabled}
-      />}
-
+      {needsFolder && (
+        <FolderPicker
+          folderPath={folderPath}
+          onChoose={onChooseFolder}
+          disabled={disabled}
+        />
+      )}
 
       <ErrorMessage message={error} />
-      {summary && <p className={s.result} role="status">{summary}</p>}
-      {disabled && <Button onClick={() => onOpenQueue()}>
-        {isDownloading ? "Показать ход скачивания" : "Открыть скачанные треки"}
-      </Button>}
+      {summary && (
+        <p className={s.result} role="status">
+          {summary}
+        </p>
+      )}
+      {disabled && (
+        <Button onClick={() => onOpenQueue()}>
+          {isDownloading
+            ? "Показать ход скачивания"
+            : "Открыть скачанные треки"}
+        </Button>
+      )}
 
       <Button
         className={s.submitButton}
@@ -74,7 +103,8 @@ export function DownloadForm({ settings, disabled, isDownloading, error, summary
         {isDownloading ? "Скачиваем…" : "Скачать музыку"}
       </Button>
       <p className={s.disclaimer}>
-        Скачивайте только материалы, на которые у вас есть права или разрешение автора.
+        Скачивайте только материалы, на которые у вас есть права или разрешение
+        автора.
       </p>
     </div>
   );

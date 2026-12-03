@@ -13,11 +13,6 @@ export function TrackCover({ track }: TrackCoverProps) {
   }
 
   return (
-    <img
-      src={coverUrl}
-      alt={`${track.title} cover`}
-      width={48}
-      height={48}
-    />
+    <img src={coverUrl} alt={`${track.title} cover`} width={48} height={48} />
   );
 }

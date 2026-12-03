@@ -28,16 +28,38 @@
 }
 
 @media (max-width: 560px) {
-  .modalBackdrop { padding: 12px; }
-  .queueModal { padding: 18px; }
-  .queueHeader h2 { font-size: 18px; }
-  .queueTrackHeader { flex-wrap: wrap; }
-  .queueStatus { width: 100%; text-align: left; }
+  .modalBackdrop {
+    padding: 12px;
+  }
+  .queueModal {
+    padding: 18px;
+  }
+  .queueHeader h2 {
+    font-size: 18px;
+  }
+  .queueTrackHeader {
+    flex-wrap: wrap;
+  }
+  .queueStatus {
+    width: 100%;
+    text-align: left;
+  }
 }
 
-.queueModal > header, .queueModal > footer, .queueHint { flex-shrink: 0; }
+.queueModal > header,
+.queueModal > footer,
+.queueHint {
+  flex-shrink: 0;
+}
 @media (max-height: 500px) {
-  .queueModal { padding: 12px; }
-  .queueHint { margin: 6px 0 8px; font-size: 11px; }
-  .queueModal > footer { margin-top: 8px; }
+  .queueModal {
+    padding: 12px;
+  }
+  .queueHint {
+    margin: 6px 0 8px;
+    font-size: 11px;
+  }
+  .queueModal > footer {
+    margin-top: 8px;
+  }
 }

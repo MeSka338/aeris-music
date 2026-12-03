@@ -22,7 +22,9 @@ export function ImportProgress({ files, completedCount }: ImportProgressProps) {
         max={files.length}
         label="Загрузка файлов"
       />
-      <p className={s.progressText}>{completedCount} из {files.length} файлов</p>
+      <p className={s.progressText}>
+        {completedCount} из {files.length} файлов
+      </p>
       <p className={s.note}>Не закрывайте приложение до завершения</p>
     </>
   );

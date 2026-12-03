@@ -1,4 +1,9 @@
-export const pluralize = (count: number, one: string, few: string, many: string) => {
+export const pluralize = (
+  count: number,
+  one: string,
+  few: string,
+  many: string,
+) => {
   const lastTwoDigits = count % 100;
   const lastDigit = count % 10;
 
@@ -7,4 +12,3 @@ export const pluralize = (count: number, one: string, few: string, many: string)
   if (lastDigit >= 2 && lastDigit <= 4) return few;
   return many;
 };
-

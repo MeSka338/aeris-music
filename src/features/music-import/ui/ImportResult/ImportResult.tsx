@@ -14,11 +14,23 @@ type ImportResultProps = {
   onClose: () => void;
 };
 
-export function ImportResult({ addedCount, issueFiles, onChooseOtherFiles, onClose }: ImportResultProps) {
+export function ImportResult({
+  addedCount,
+  issueFiles,
+  onChooseOtherFiles,
+  onClose,
+}: ImportResultProps) {
   return (
     <>
-      <div className={clsx(s.resultBanner, addedCount === 0 && s.resultBannerEmpty)}>
-        <span className={s.successIcon} aria-hidden="true">✓</span>
+      <div
+        className={clsx(
+          s.resultBanner,
+          addedCount === 0 && s.resultBannerEmpty,
+        )}
+      >
+        <span className={s.successIcon} aria-hidden="true">
+          ✓
+        </span>
         <div>
           <strong>
             {addedCount > 0
@@ -40,8 +52,12 @@ export function ImportResult({ addedCount, issueFiles, onChooseOtherFiles, onClo
         </ul>
       )}
       <ModalActions align="between" className={s.resultActions}>
-        <Button variant="default" onClick={onChooseOtherFiles}>Выбрать другие</Button>
-        <Button variant="primary" onClick={onClose}>В библиотеку</Button>
+        <Button variant="default" onClick={onChooseOtherFiles}>
+          Выбрать другие
+        </Button>
+        <Button variant="primary" onClick={onClose}>
+          В библиотеку
+        </Button>
       </ModalActions>
     </>
   );

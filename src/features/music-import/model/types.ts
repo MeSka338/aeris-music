@@ -1,4 +1,5 @@
-export type ImportFileStatus = "waiting" | "copying" | "added" | "duplicate" | "error";
+export type ImportFileStatus =
+  "waiting" | "copying" | "added" | "duplicate" | "error";
 export type ImportFile = {
   path: string;
   name: string;

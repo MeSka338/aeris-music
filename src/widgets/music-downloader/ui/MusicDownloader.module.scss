@@ -30,7 +30,9 @@
   letter-spacing: 0.08em;
 }
 
-.root[hidden] { display: none; }
+.root[hidden] {
+  display: none;
+}
 
 @media (max-width: 720px) {
   .root {

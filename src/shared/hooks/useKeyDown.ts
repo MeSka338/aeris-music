@@ -1,6 +1,10 @@
 import { useEffect } from "react";
 
-export function useKeyDown(key: string, callback: (event: KeyboardEvent) => void, enabled = true) {
+export function useKeyDown(
+  key: string,
+  callback: (event: KeyboardEvent) => void,
+  enabled = true,
+) {
   useEffect(() => {
     if (!enabled) return;
     const handleKeyDown = (event: KeyboardEvent) => {

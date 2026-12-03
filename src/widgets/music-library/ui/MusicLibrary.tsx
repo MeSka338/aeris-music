@@ -25,8 +25,12 @@ export function MusicLibrary() {
   const filteredTracks = filterTracks(library.tracks, searchQuery);
   const selection = useTrackSelection(filteredTracks.map((track) => track.id));
   const play = useLibraryPlayback(library.tracks);
-  const remove = async (ids: Iterable<string>) => selection.removeIds(await library.removeTracks(ids));
-  const changeSearch = (value: string) => { setSearchQuery(value); selection.resetAnchor(); };
+  const remove = async (ids: Iterable<string>) =>
+    selection.removeIds(await library.removeTracks(ids));
+  const changeSearch = (value: string) => {
+    setSearchQuery(value);
+    selection.resetAnchor();
+  };
   return (
     <section id="library" className={s.root}>
       <LibraryToolbar
@@ -39,26 +43,45 @@ export function MusicLibrary() {
         onToggleSelection={selection.toggleMode}
       />
       <ErrorMessage message={library.error} />
-      {library.isLoading ? <LibrarySkeleton /> : library.tracks.length === 0 ? <LibraryEmptyState onAdd={() => setIsImportOpen(true)} />
-        : filteredTracks.length === 0 ? <LibrarySearchEmpty query={searchQuery} onClear={() => changeSearch("")} />
-          : <LibraryTrackList
-            tracks={filteredTracks}
-            currentTrackId={audioEngine.getCurrentTrack()?.id}
-            isPlaying={audioState.isPlaying}
-            selectedIds={selection.selectedIds}
-            isSelectionMode={selection.isSelectionMode}
-            onPlay={(track) => void play(track)}
-            onEdit={setEditingTrack}
-            onDelete={(id) => void remove([id])}
-            onSelect={selection.toggle}
-          />}
-      {isImportOpen && <AddMusicModal onClose={() => setIsImportOpen(false)} onImported={library.addTracks} />}
-      {editingTrack && <EditTrackModal
-        key={editingTrack.id}
-        track={editingTrack}
-        onClose={() => setEditingTrack(null)}
-        onUpdated={(track) => { library.updateTrack(track); setEditingTrack(null); }}
-      />}
+      {library.isLoading ? (
+        <LibrarySkeleton />
+      ) : library.tracks.length === 0 ? (
+        <LibraryEmptyState onAdd={() => setIsImportOpen(true)} />
+      ) : filteredTracks.length === 0 ? (
+        <LibrarySearchEmpty
+          query={searchQuery}
+          onClear={() => changeSearch("")}
+        />
+      ) : (
+        <LibraryTrackList
+          tracks={filteredTracks}
+          currentTrackId={audioEngine.getCurrentTrack()?.id}
+          isPlaying={audioState.isPlaying}
+          selectedIds={selection.selectedIds}
+          isSelectionMode={selection.isSelectionMode}
+          onPlay={(track) => void play(track)}
+          onEdit={setEditingTrack}
+          onDelete={(id) => void remove([id])}
+          onSelect={selection.toggle}
+        />
+      )}
+      {isImportOpen && (
+        <AddMusicModal
+          onClose={() => setIsImportOpen(false)}
+          onImported={library.addTracks}
+        />
+      )}
+      {editingTrack && (
+        <EditTrackModal
+          key={editingTrack.id}
+          track={editingTrack}
+          onClose={() => setEditingTrack(null)}
+          onUpdated={(track) => {
+            library.updateTrack(track);
+            setEditingTrack(null);
+          }}
+        />
+      )}
     </section>
   );
 }

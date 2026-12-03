@@ -11,8 +11,16 @@ type ModalProps = {
   className?: string;
 };
 
-export function Modal({ children, onClose, labelledBy, closeDisabled = false, className }: ModalProps) {
-  const close = () => { if (!closeDisabled) onClose(); };
+export function Modal({
+  children,
+  onClose,
+  labelledBy,
+  closeDisabled = false,
+  className,
+}: ModalProps) {
+  const close = () => {
+    if (!closeDisabled) onClose();
+  };
   useKeyDown("Escape", close, !closeDisabled);
   return (
     <div className={s.backdrop} onMouseDown={close}>

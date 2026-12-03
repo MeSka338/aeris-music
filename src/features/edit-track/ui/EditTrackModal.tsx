@@ -12,13 +12,30 @@ import { TrackMetadataFields } from "./TrackMetadataFields";
 import s from "./EditTrackModal.module.scss";
 
 type EditTrackModalProps = {
-  track: Track; onUpdated: (track: Track) => void; onClose: () => void;
-  onSave?: SaveTrack; initialCoverUrl?: string | null; saveLabel?: string;
+  track: Track;
+  onUpdated: (track: Track) => void;
+  onClose: () => void;
+  onSave?: SaveTrack;
+  initialCoverUrl?: string | null;
+  saveLabel?: string;
 };
-export function EditTrackModal({ track, onUpdated, onClose, onSave, initialCoverUrl, saveLabel = "Сохранить" }: EditTrackModalProps) {
+export function EditTrackModal({
+  track,
+  onUpdated,
+  onClose,
+  onSave,
+  initialCoverUrl,
+  saveLabel = "Сохранить",
+}: EditTrackModalProps) {
   const cover = useCoverPicker();
-  const save = onSave ?? ((metadata, path) => saveTrackChanges(track.id, metadata, path));
-  const { register, errors, submitForm, isSaving, error } = useEditTrackForm(track, cover.coverPath, save, onUpdated);
+  const save =
+    onSave ?? ((metadata, path) => saveTrackChanges(track.id, metadata, path));
+  const { register, errors, submitForm, isSaving, error } = useEditTrackForm(
+    track,
+    cover.coverPath,
+    save,
+    onUpdated,
+  );
   return (
     <Modal
       onClose={onClose}
@@ -45,13 +62,17 @@ export function EditTrackModal({ track, onUpdated, onClose, onSave, initialCover
             className={s.cancelButton}
             onClick={onClose}
             disabled={isSaving}
-          >Отмена</Button>
+          >
+            Отмена
+          </Button>
           <Button
             className={s.saveButton}
             type="submit"
             variant="primary"
             disabled={isSaving}
-          >{isSaving ? "Сохранение..." : saveLabel}</Button>
+          >
+            {isSaving ? "Сохранение..." : saveLabel}
+          </Button>
         </ModalActions>
       </form>
     </Modal>

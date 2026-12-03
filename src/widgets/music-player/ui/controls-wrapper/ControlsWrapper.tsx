@@ -33,7 +33,11 @@ export const ControlsWrapper = ({
         aria-label="Shuffle"
         active={audioState.isShuffle}
       />
-      <IconButton name="prev" onClick={onPrevious} aria-label="Previous track" />
+      <IconButton
+        name="prev"
+        onClick={onPrevious}
+        aria-label="Previous track"
+      />
       <IconButton
         name={audioState.isPlaying ? "pause" : "play"}
         variant="accent"

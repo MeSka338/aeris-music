@@ -8,7 +8,6 @@ export function getImportStats(files: ImportFile[]) {
       file.status === "error",
   ).length;
 
-
   const isProcessing = files.some(
     (file) => file.status === "copying" || file.status === "waiting",
   );
@@ -37,6 +36,7 @@ export function getImportStats(files: ImportFile[]) {
     (file) => file.status === "duplicate" || file.status === "error",
   );
 
-  const phase: ImportPhase = files.length === 0 ? "selecting" : isProcessing ? "importing" : "completed";
+  const phase: ImportPhase =
+    files.length === 0 ? "selecting" : isProcessing ? "importing" : "completed";
   return { completedCount, addedCount, summary, issueFiles, phase };
 }
