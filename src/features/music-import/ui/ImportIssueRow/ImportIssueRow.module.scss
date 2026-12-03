@@ -1,0 +1,22 @@
+.error {
+  color: var(--color-error);
+}
+
+.resultFile {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+
+  strong {
+    font-size: 12px;
+    font-weight: 600;
+  }
+
+  > span {
+    font-size: 12px;
+  }
+}
+
+.duplicateText {
+  color: #ffcf82;
+}

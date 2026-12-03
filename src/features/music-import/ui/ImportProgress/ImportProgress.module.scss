@@ -1,0 +1,19 @@
+.note {
+  color: var(--color-muted);
+  font-size: 14px;
+}
+
+.note {
+  margin-top: 12px;
+}
+
+.fileList {
+  max-height: 250px;
+  overflow-y: auto;
+}
+
+.progressText {
+  margin-top: 14px;
+  color: var(--color-muted);
+  font-size: 11px;
+}

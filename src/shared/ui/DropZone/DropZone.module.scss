@@ -1,0 +1,38 @@
+.dropZone {
+  display: flex;
+  min-height: 234px;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  border: 1px dashed var(--color-line);
+  border-radius: 10px;
+  background: var(--color-bg);
+  text-align: center;
+  transition:
+    border-color 160ms ease,
+    background-color 160ms ease;
+
+  strong {
+    font-size: 20px;
+    margin-bottom: 12px;
+  }
+
+  > span {
+    color: var(--color-muted);
+    font-size: 13px;
+    margin-bottom: 20px;
+  }
+}
+
+.dragging {
+  border-color: var(--color-accent);
+  background: color-mix(in srgb, var(--color-accent) 8%, var(--color-bg));
+}
+
+.uploadIcon {
+  width: 36px;
+  height: 36px;
+  margin-bottom: 24px;
+  color: var(--color-accent);
+}
+

@@ -1,0 +1,22 @@
+.actions {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.selectionCheckbox {
+  margin: 0 13px;
+}
+
+.menu {
+  position: absolute;
+  z-index: 1;
+  top: 100%;
+  right: 0;
+  display: flex;
+  min-width: 120px;
+  flex-direction: column;
+  padding: 4px;
+  background: var(--color-raised);
+}

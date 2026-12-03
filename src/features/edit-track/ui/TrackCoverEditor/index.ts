@@ -1,0 +1,1 @@
+export { TrackCoverEditor } from "./TrackCoverEditor";

@@ -77,22 +77,6 @@
   cursor: pointer;
 }
 
-.actions {
-  position: relative;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.selectionCheckbox {
-  box-sizing: border-box;
-  width: 16px;
-  height: 16px;
-  margin: 0 14px;
-  accent-color: var(--color-text);
-  cursor: pointer;
-}
-
 .moreButton {
   opacity: 0;
   transition: opacity 180ms ease;
@@ -103,14 +87,3 @@
   opacity: 1;
 }
 
-.menu {
-  position: absolute;
-  z-index: 1;
-  top: 100%;
-  right: 0;
-  display: flex;
-  min-width: 120px;
-  flex-direction: column;
-  padding: 4px;
-  background: var(--color-raised);
-}

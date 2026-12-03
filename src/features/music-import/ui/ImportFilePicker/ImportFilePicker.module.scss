@@ -1,0 +1,28 @@
+.closeButton {
+  width: 120px;
+  height: 40px;
+}
+
+.formats,
+.note {
+  color: var(--color-muted);
+  font-size: 14px;
+}
+
+.formats {
+  margin-top: 20px;
+}
+
+.note {
+  margin-top: 12px;
+}
+
+.actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 30px;
+}
+
+.error {
+  color: var(--color-error);
+}

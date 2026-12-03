@@ -1,0 +1,98 @@
+.platformFieldset,
+.destinationFieldset {
+  min-width: 0;
+  border: 0;
+}
+
+.platformFieldset legend,
+.destinationFieldset legend {
+  margin-bottom: 10px;
+  color: var(--color-text);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.destinationOptions {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.destinationCard {
+  position: relative;
+  display: flex;
+  min-height: 86px;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 13px 12px;
+  border: 1px solid var(--color-line);
+  border-radius: 9px;
+  background: var(--color-panel);
+  cursor: pointer;
+
+  input {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    opacity: 0;
+  }
+
+  input:focus-visible + .radioMark {
+    outline: 2px solid var(--color-text);
+    outline-offset: 2px;
+  }
+}
+
+.destinationSelected {
+  border-color: var(--color-accent);
+  background: color-mix(in srgb, var(--color-accent) 7%, var(--color-panel));
+}
+
+.radioMark {
+  width: 16px;
+  height: 16px;
+  flex: 0 0 auto;
+  border: 1px solid var(--color-muted);
+  border-radius: 50%;
+
+  .destinationSelected & {
+    border: 5px solid var(--color-accent);
+  }
+}
+
+.destinationText {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+
+  strong {
+    color: var(--color-text);
+    font-size: 11px;
+    line-height: 1.35;
+  }
+
+  small {
+    color: var(--color-muted);
+    font-size: 10px;
+    line-height: 1.4;
+  }
+}
+
+@media (max-width: 720px) {
+  .root {
+    padding: 24px 18px 36px;
+  }
+
+  .destinationOptions {
+    grid-template-columns: 1fr;
+  }
+
+  .destinationCard {
+    min-height: 64px;
+  }
+
+  .folderPicker {
+    align-items: stretch;
+    flex-direction: column;
+  }
+}

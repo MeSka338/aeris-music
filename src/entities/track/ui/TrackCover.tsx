@@ -1,5 +1,4 @@
-import { useEffect, useState } from "react";
-import { getCoverUrl } from "../api/library";
+import { useTrackCoverUrl } from "../model/useTrackCoverUrl";
 import type { Track } from "../model/types";
 
 type TrackCoverProps = {
@@ -7,29 +6,18 @@ type TrackCoverProps = {
 };
 
 export function TrackCover({ track }: TrackCoverProps) {
-  const [coverUrl, setCoverUrl] = useState<string | null>(null);
-
-  useEffect(() => {
-    let active = true;
-
-    setCoverUrl(null);
-
-    getCoverUrl(track)
-      .then((url) => {
-        if (active) setCoverUrl(url);
-      })
-      .catch(console.error);
-
-    return () => {
-      active = false;
-    };
-  }, [track]);
+  const coverUrl = useTrackCoverUrl(track);
 
   if (!coverUrl) {
     return <span>No cover</span>;
   }
 
   return (
-    <img src={coverUrl} alt={`${track.title} cover`} width={48} height={48} />
+    <img
+      src={coverUrl}
+      alt={`${track.title} cover`}
+      width={48}
+      height={48}
+    />
   );
 }

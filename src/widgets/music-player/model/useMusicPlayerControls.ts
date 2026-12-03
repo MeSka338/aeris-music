@@ -1,16 +1,13 @@
+import type { IconName } from "@/shared/ui/Icon";
+import { togglePlayback } from "@/shared/lib/audio/togglePlayback";
 import type { ChangeEvent } from "react";
 import type { AudioState } from "@/shared/lib/audio/AudioEngine";
 import { audioEngine } from "@/shared/lib/audio/audioEngineInstance";
 
 export const useMusicPlayerControls = (audioState: AudioState) => {
   const handlePlayPause = async () => {
-    if (audioState.isPlaying) {
-      audioEngine.pause();
-      return;
-    }
-
     try {
-      await audioEngine.play();
+      await togglePlayback();
     } catch (error) {
       console.error("Playback failed:", error);
     }
@@ -53,7 +50,7 @@ export const useMusicPlayerControls = (audioState: AudioState) => {
   };
 
   const isSilent = audioState.isMuted || audioState.volume === 0;
-  const volumeIcon = isSilent
+  const volumeIcon: IconName = isSilent
     ? "volumeMuted"
     : audioState.volume < 0.5
       ? "volumeLow"

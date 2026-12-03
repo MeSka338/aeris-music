@@ -96,17 +96,7 @@ export class AudioEngine {
 
     this.isShuffle = !this.isShuffle;
 
-    if (this.isShuffle) {
-      const remainingTracks = this.originalQueue.filter(
-        (track) => track.id !== currentTrack?.id,
-      );
-
-      const shuffled = this.shuffleQueue(remainingTracks);
-
-      this.queue = currentTrack ? [currentTrack, ...shuffled] : shuffled;
-    } else {
-      this.queue = [...this.originalQueue];
-    }
+    this.queue = this.buildQueue(this.originalQueue, currentTrack?.id);
 
     this.queueIndex = this.queue.findIndex(
       (track) => track.id === currentTrack?.id,
@@ -161,19 +151,16 @@ export class AudioEngine {
   setQueue(tracks: AudioTrack[], selectedId: string): void {
     this.originalQueue = [...tracks];
 
-    if (this.isShuffle) {
-      const selected = tracks.find((track) => track.id === selectedId);
-
-      const remaining = tracks.filter((track) => track.id !== selectedId);
-
-      this.queue = selected
-        ? [selected, ...this.shuffleQueue(remaining)]
-        : this.shuffleQueue(remaining);
-    } else {
-      this.queue = [...tracks];
-    }
+    this.queue = this.buildQueue(tracks, selectedId);
 
     this.queueIndex = -1;
+  }
+
+  private buildQueue(tracks: AudioTrack[], selectedId?: string): AudioTrack[] {
+    if (!this.isShuffle) return [...tracks];
+    const selected = tracks.find((track) => track.id === selectedId);
+    const remaining = this.shuffleQueue(tracks.filter((track) => track.id !== selectedId));
+    return selected ? [selected, ...remaining] : remaining;
   }
 
   setRepeatMode(mode: RepeatMode): void {

@@ -1,4 +1,5 @@
 import type { ButtonHTMLAttributes } from "react";
+import clsx from "clsx";
 import { Icon, type IconName } from "@/shared/ui/Icon";
 
 import s from "./Button.module.scss";
@@ -19,9 +20,7 @@ export const Button = ({
   "aria-invalid": ariaInvalid,
   ...props
 }: ButtonProps) => {
-  const classes = [s.root, s[`variant_${variant}`], error && s.error, className]
-    .filter(Boolean)
-    .join(" ");
+  const classes = clsx(s.root, s[`variant_${variant}`], error && s.error, className);
 
   return (
     <button

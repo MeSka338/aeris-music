@@ -1,4 +1,5 @@
 import { useId, type InputHTMLAttributes } from "react";
+import clsx from "clsx";
 import { Icon, type IconName } from "@/shared/ui/Icon";
 
 import s from "./TextField.module.scss";
@@ -25,24 +26,22 @@ export const TextField = ({
   const generatedId = useId();
   const inputId = id ?? generatedId;
   const errorId = `${inputId}-error`;
-  const describedBy = [ariaDescribedBy, error ? errorId : undefined]
-    .filter(Boolean)
-    .join(" ");
+  const describedBy = clsx(ariaDescribedBy, error && errorId);
 
   return (
-    <div className={[s.root, rootClassName].filter(Boolean).join(" ")}>
+    <div className={clsx(s.root, rootClassName)}>
       {label && (
         <label className={s.label} htmlFor={inputId}>
           {label}
           {required && <span aria-hidden="true"> *</span>}
         </label>
       )}
-      <span className={[s.control, icon && s.withIcon].filter(Boolean).join(" ")}>
+      <span className={clsx(s.control, icon && s.withIcon)}>
         {icon && <Icon name={icon} className={s.icon} />}
         <input
           {...inputProps}
           id={inputId}
-          className={[s.input, className].filter(Boolean).join(" ")}
+          className={clsx(s.input, className)}
           required={required}
           aria-invalid={Boolean(error) || ariaInvalid}
           aria-describedby={describedBy || undefined}

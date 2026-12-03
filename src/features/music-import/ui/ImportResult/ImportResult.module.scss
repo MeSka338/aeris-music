@@ -1,0 +1,56 @@
+.resultBanner {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-height: 72px;
+  padding: 16px 20px;
+  border-radius: 10px;
+  background: #203b35;
+  color: var(--color-text);
+
+  > div {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  strong {
+    font-size: 13px;
+  }
+
+  span:not(.successIcon) {
+    color: var(--color-muted);
+    font-size: 12px;
+  }
+}
+
+.resultBannerEmpty {
+  background: var(--color-raised);
+}
+
+.successIcon {
+  color: var(--color-accent);
+  font-size: 23px;
+}
+
+.resultList {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  max-height: 180px;
+  overflow-y: auto;
+  margin-top: 20px;
+}
+
+.resultActions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-top: 44px;
+
+  button {
+    min-width: 172px;
+    min-height: 40px;
+  }
+}

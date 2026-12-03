@@ -1,0 +1,48 @@
+.root {
+  appearance: none;
+  display: inline-grid;
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+  place-content: center;
+  margin: 0;
+  border: 1px solid var(--color-line);
+  border-radius: 5px;
+  background: var(--color-bg);
+  vertical-align: middle;
+  cursor: pointer;
+  transition: background-color 160ms ease, border-color 160ms ease;
+
+  &::after {
+    content: "";
+    width: 5px;
+    height: 9px;
+    border: solid var(--color-bg);
+    border-width: 0 2px 2px 0;
+    transform: translateY(-1px) rotate(45deg);
+    visibility: hidden;
+  }
+
+  &:hover:not(:disabled) {
+    border-color: var(--color-accent);
+  }
+
+  &:checked {
+    border-color: var(--color-accent);
+    background: var(--color-accent);
+
+    &::after {
+      visibility: visible;
+    }
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 3px;
+  }
+
+  &:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+}

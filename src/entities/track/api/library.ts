@@ -8,10 +8,7 @@ export function getTracks(): Promise<Track[]> {
 }
 
 export async function getTrackUrl(track: Track): Promise<string> {
-  const dir = await appLocalDataDir();
-  const path = await join(dir, "music", track.fileName);
-
-  return convertFileSrc(path);
+  return getLibraryFileUrl("music", track.fileName);
 }
 
 export function importTrack(sourcePath: string): Promise<Track> {
@@ -22,13 +19,10 @@ export function deleteTrack(id: string): Promise<void> {
   return invoke<void>("delete_track", { id });
 }
 
-export async function getCoverUrl(track: Track): Promise<string | null> {
+export async function getCoverUrl(track: Pick<Track, "coverFileName">): Promise<string | null> {
   if (!track.coverFileName) return null;
 
-  const dir = await appLocalDataDir();
-  const path = await join(dir, "covers", track.coverFileName);
-
-  return convertFileSrc(path);
+  return getLibraryFileUrl("covers", track.coverFileName);
 }
 
 export function updateTrackMetadata(
@@ -49,4 +43,9 @@ export function updateTrackCover(
     id,
     sourcePath,
   });
+}
+
+async function getLibraryFileUrl(directory: "music" | "covers", fileName: string) {
+  const dir = await appLocalDataDir();
+  return convertFileSrc(await join(dir, directory, fileName));
 }

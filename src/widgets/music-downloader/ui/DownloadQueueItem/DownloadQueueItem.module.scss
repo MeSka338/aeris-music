@@ -1,0 +1,55 @@
+.queueHeader,
+.queueTrackHeader,
+.queueTrackFooter,
+.queueTrackActions,
+.queueActions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.queueItem {
+  padding: 16px;
+  border: 1px solid var(--color-line);
+  border-radius: 10px;
+  background: var(--color-bg);
+  progress {
+    display: block;
+    width: 100%;
+    height: 6px;
+    margin: 14px 0 8px;
+    accent-color: var(--color-accent);
+  }
+  > p { margin-top: 10px; white-space: pre-wrap; overflow-wrap: anywhere; }
+}
+
+.queueIndex { color: var(--color-muted); font-size: 12px; }
+
+.queueTrackInfo {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  strong { font-size: 14px; overflow-wrap: anywhere; }
+  span { font-size: 12px; color: var(--color-muted); }
+}
+
+.queueStatus { font-size: 11px; color: var(--color-muted); text-align: right; }
+
+.queueFailure { font-size: 12px; color: var(--color-error); }
+
+.queueTrackFooter {
+  justify-content: space-between;
+  > span { color: var(--color-muted); font-size: 11px; }
+}
+
+.queueTrackActions button { min-height: 30px; font-size: 11px; }
+
+@media (max-width: 560px) {
+  .modalBackdrop { padding: 12px; }
+  .queueModal { padding: 18px; }
+  .queueHeader h2 { font-size: 18px; }
+  .queueTrackHeader { flex-wrap: wrap; }
+  .queueStatus { width: 100%; text-align: left; }
+}

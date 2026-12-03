@@ -1,4 +1,5 @@
 import type { ButtonHTMLAttributes } from "react";
+import clsx from "clsx";
 import { Icon, type IconName } from "@/shared/ui/Icon";
 
 import s from "./IconButton.module.scss";
@@ -20,9 +21,7 @@ export const IconButton = ({
   type = "button",
   ...props
 }: IconButtonProps) => {
-  const buttonClassName = [s.root, s[`variant_${variant}`], className]
-    .filter(Boolean)
-    .join(" ");
+  const buttonClassName = clsx(s.root, s[`variant_${variant}`], className);
 
   return (
     <button
