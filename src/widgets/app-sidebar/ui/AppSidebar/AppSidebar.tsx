@@ -19,6 +19,8 @@ export function AppSidebar({ activePage, onNavigate }: { activePage: AppPage; on
           className={clsx(s.navItem, activePage === "library" && s.activeNavItem)}
           type="button"
           onClick={() => onNavigate("library")}
+          aria-label="Библиотека"
+          title="Библиотека"
           aria-current={activePage === "library" ? "page" : undefined}
         >
           <Icon name="music" />
@@ -28,6 +30,8 @@ export function AppSidebar({ activePage, onNavigate }: { activePage: AppPage; on
           className={clsx(s.navItem, activePage === "downloads" && s.activeNavItem)}
           type="button"
           onClick={() => onNavigate("downloads")}
+          aria-label="Скачать музыку"
+          title="Скачать музыку"
           aria-current={activePage === "downloads" ? "page" : undefined}
         >
           <Icon name="upload" />

@@ -22,3 +22,8 @@
     font-size: 20px;
   }
 }
+
+.header > div { min-width: 0; overflow-wrap: anywhere; }
+@media (max-height: 500px) {
+  .header { margin-bottom: 8px; h2 { font-size: 18px; } p { margin-top: 4px; font-size: 12px; } }
+}

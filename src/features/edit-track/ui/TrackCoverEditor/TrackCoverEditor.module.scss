@@ -46,3 +46,11 @@
 .hint {
   font-size: 12px;
 }
+
+.coverControls { min-width: 0; }
+.replaceButton { max-width: 100%; }
+@media (max-width: 560px) {
+  .coverSection { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  .coverControls { align-items: stretch; }
+  .replaceButton { width: 100%; }
+}

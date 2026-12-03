@@ -34,3 +34,10 @@
   .queueTrackHeader { flex-wrap: wrap; }
   .queueStatus { width: 100%; text-align: left; }
 }
+
+.queueModal > header, .queueModal > footer, .queueHint { flex-shrink: 0; }
+@media (max-height: 500px) {
+  .queueModal { padding: 12px; }
+  .queueHint { margin: 6px 0 8px; font-size: 11px; }
+  .queueModal > footer { margin-top: 8px; }
+}

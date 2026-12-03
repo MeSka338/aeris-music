@@ -1,5 +1,6 @@
 .toolbar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 24px;
@@ -7,7 +8,8 @@
 }
 
 .searchField {
-  flex: 0 1 600px;
+  flex: 1 1 260px;
+  min-width: 0;
 
   input {
     height: 44px;
@@ -17,4 +19,13 @@
 .addButton {
   width: 208px;
   height: 44px;
+}
+
+@media (max-width: 760px) {
+  .toolbar { gap: 12px; padding: 16px; }
+  .searchField { flex-basis: 100%; }
+}
+@media (max-width: 560px) {
+  .toolbar { gap: 8px; padding: 12px; }
+  .addButton { flex: 1 1 auto; width: auto; }
 }
