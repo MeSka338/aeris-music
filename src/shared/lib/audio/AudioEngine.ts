@@ -1,3 +1,4 @@
+import type { Track } from "@/entities/track/model/types";
 import type { AudioTrack, RepeatMode } from "./types";
 
 export type AudioState = {
@@ -62,6 +63,18 @@ export class AudioEngine {
 
       this.audio.dispatchEvent(new Event("trackchange"));
     }
+  }
+
+  updateTrackMetadata(updated: Track): void {
+    const update = (track: AudioTrack) =>
+      track.id === updated.id ? { ...track, ...updated } : track;
+    this.queue = this.queue.map(update);
+    this.originalQueue = this.originalQueue.map(update);
+    if (this.getCurrentTrack()?.id === updated.id) {
+      this.trackName = updated.title;
+      this.audio.dispatchEvent(new Event("trackchange"));
+    }
+    this.audio.dispatchEvent(new Event("queuechange"));
   }
 
   loadUrl(url: string, title: string): void {
@@ -192,6 +205,7 @@ export class AudioEngine {
     } else if (index < this.queueIndex) {
       this.queueIndex--;
     }
+    this.audio.dispatchEvent(new Event("queuechange"));
   }
 
   getState(): AudioState {
@@ -205,6 +219,10 @@ export class AudioEngine {
       repeatMode: this.repeatMode,
       isShuffle: this.isShuffle,
     };
+  }
+
+  getQueue(): AudioTrack[] {
+    return [...this.queue];
   }
 
   getCurrentTrack() {
@@ -226,6 +244,7 @@ export class AudioEngine {
       "trackchange",
       "repeatchange",
       "shufflechange",
+      "queuechange",
     ];
 
     events.forEach((event) => {

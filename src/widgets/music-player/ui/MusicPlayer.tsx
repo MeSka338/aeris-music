@@ -7,9 +7,16 @@ import { ControlsWrapper } from "./controls-wrapper";
 import { VolumeControls } from "./volume-controls";
 
 import s from "./MusicPlayer.module.scss";
+import { resolveMediaArtwork } from "@/entities/track/api/mediaArtwork";
 
 export const MusicPlayer = () => {
-  useEffect(() => registerMediaControls(audioEngine), []);
+  useEffect(
+    () =>
+      registerMediaControls(audioEngine, {
+        resolveArtwork: resolveMediaArtwork,
+      }),
+    [],
+  );
   const audioState = useAudioState();
   const currentTrack = audioEngine.getCurrentTrack();
   const coverUrl = useTrackCoverUrl(currentTrack);

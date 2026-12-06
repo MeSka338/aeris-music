@@ -11,7 +11,7 @@ export function CookiesBrowserSelect({
 }) {
   return (
     <label className={s.browserField}>
-      <span>Авторизация YouTube (необязательно)</span>
+      <span>Авторизация через браузер (необязательно)</span>
       <select
         className={s.browserSelect}
         value={value}

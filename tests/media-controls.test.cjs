@@ -4,10 +4,11 @@ const fs = require("node:fs");
 const vm = require("node:vm");
 const ts = require("typescript");
 
-function setup({ supported = true, unsupported = [] } = {}) {
-  const handlers = new Map();
+function setup({ supported = true, unsupported = [], resolveArtwork } = {}) {
+  const handlers = new Map([["seekbackward", () => {}], ["seekforward", () => {}]]);
   const window = new EventTarget();
   const session = {
+    setPositionState(state) { this.positionState = state; },
     setActionHandler(action, handler) {
       if (unsupported.includes(action)) throw new Error("Unsupported action");
       handlers.set(action, handler);
@@ -40,7 +41,7 @@ function setup({ supported = true, unsupported = [] } = {}) {
   const engine = new AudioEngine();
   const tracks = ["a", "b", "c"].map((id) => ({ id, title: id, src: id }));
   engine.setQueue(tracks, "b");
-  const cleanup = registerMediaControls(engine);
+  const cleanup = registerMediaControls(engine, { resolveArtwork });
   function key(key, repeat = false) {
     const event = new Event("keydown", { cancelable: true });
     Object.assign(event, { key, repeat });
@@ -54,6 +55,10 @@ const flush = () => new Promise(setImmediate);
 test("system next and previous commands switch the real playback queue", async () => {
   const app = setup();
   await app.engine.playTrack("b");
+  assert.equal(app.handlers.get("seekbackward"), null);
+  assert.equal(app.handlers.get("seekforward"), null);
+  app.handlers.get("seekto")({ seekTime: 35 });
+  assert.equal(app.engine.getState().currentTime, 35);
   app.handlers.get("nexttrack")();
   await flush();
   assert.equal(app.engine.getCurrentTrack().id, "c");
@@ -67,6 +72,37 @@ test("system next and previous commands switch the real playback queue", async (
   app.handlers.get("play")();
   await flush();
   assert.equal(app.session.playbackState, "playing");
+  app.cleanup();
+});
+
+test("artwork follows the active track and ignores late covers after switching or cleanup", async () => {
+  const pending = new Map();
+  const app = setup({ resolveArtwork: (track) => new Promise((resolve) => pending.set(track.id, resolve)) });
+  await app.engine.playTrack("a");
+  await app.engine.playTrack("b");
+  pending.get("a")([{ src: "data:image/png;base64,old" }]);
+  await flush();
+  assert.equal(app.session.metadata.title, "b");
+  assert.equal(app.session.metadata.artwork.length, 0);
+  pending.get("b")([{ src: "data:image/png;base64,current", sizes: "128x128", type: "image/png" }]);
+  await flush();
+  assert.equal(app.session.metadata.artwork[0].src, "data:image/png;base64,current");
+  assert.equal(app.session.positionState.duration, 100);
+  await app.engine.playTrack("c");
+  app.cleanup();
+  pending.get("c")([{ src: "data:image/png;base64,late" }]);
+  await flush();
+  assert.equal(app.session.metadata, null);
+});
+
+test("cover failures keep metadata and track controls usable", async () => {
+  const app = setup({ resolveArtwork: async () => { throw new Error("Missing cover"); } });
+  await app.engine.playTrack("b");
+  await flush();
+  assert.equal(app.session.metadata.title, "b");
+  app.handlers.get("nexttrack")();
+  await flush();
+  assert.equal(app.engine.getCurrentTrack().id, "c");
   app.cleanup();
 });
 

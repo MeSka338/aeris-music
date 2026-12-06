@@ -3,17 +3,23 @@ import { useDownloadSession } from "../model/useDownloadSession";
 import { DownloadForm } from "./DownloadForm";
 import { DownloadQueueModal } from "./DownloadQueueModal";
 import s from "./MusicDownloader.module.scss";
-export function MusicDownloader({ isActive = true }: { isActive?: boolean }) {
+export function MusicDownloader({
+  isActive = true,
+  onLibraryChange,
+}: {
+  isActive?: boolean;
+  onLibraryChange?: () => void | Promise<void>;
+}) {
   const form = useDownloadSettings();
-  const session = useDownloadSession(form.settings);
+  const session = useDownloadSession(form.settings, onLibraryChange);
   return (
     <section className={s.root} hidden={!isActive}>
       <header className={s.pageHeader}>
         <span className={s.eyebrow}>МУЗЫКА</span>
         <h1>Скачать музыку</h1>
         <p>
-          Добавьте аудио из YouTube в свою коллекцию или сохраните на
-          устройстве.
+          Добавьте аудио из YouTube или SoundCloud в свою коллекцию или
+          сохраните на устройстве.
         </p>
       </header>
       <DownloadForm

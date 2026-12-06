@@ -24,3 +24,19 @@
     padding: 20px;
   }
 }
+
+@media (max-width: 760px) {
+  .backdrop {
+    padding: 0;
+    align-items: stretch;
+  }
+  .backdrop .modal {
+    width: 100%;
+    height: 100dvh;
+    max-height: 100dvh;
+    border-radius: 0;
+    padding: calc(22px + env(safe-area-inset-top)) 20px
+      calc(24px + env(safe-area-inset-bottom));
+    overscroll-behavior: contain;
+  }
+}

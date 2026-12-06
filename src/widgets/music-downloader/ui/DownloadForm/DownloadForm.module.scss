@@ -29,6 +29,10 @@
   border-radius: 10px;
   background: var(--color-panel);
 
+  + .platformCard {
+    margin-top: 8px;
+  }
+
   > span:nth-child(2) {
     display: flex;
     flex-direction: column;
@@ -50,7 +54,8 @@
   border-color: color-mix(in srgb, var(--color-accent) 45%, var(--color-line));
 }
 
-.youtubeMark {
+.youtubeMark,
+.soundcloudMark {
   display: grid;
   width: 34px;
   height: 24px;
@@ -59,6 +64,11 @@
   background: #f33;
   color: white;
   font-size: 12px;
+}
+
+.soundcloudMark {
+  background: #f70;
+  font-size: 22px;
 }
 
 .available {

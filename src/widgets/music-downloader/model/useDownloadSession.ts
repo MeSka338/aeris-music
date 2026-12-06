@@ -7,12 +7,10 @@ import {
 } from "@/entities/track/api/downloader";
 import { getDownloadStats } from "../lib/getDownloadStats";
 import type { DownloadDraft, DownloadSettings } from "./types";
-export function useDownloadSession({
-  url,
-  destination,
-  folderPath,
-  cookiesBrowser,
-}: DownloadSettings) {
+export function useDownloadSession(
+  { url, destination, folderPath, cookiesBrowser }: DownloadSettings,
+  onLibraryChange?: () => void | Promise<void>,
+) {
   const [items, setItems] = useState<DownloadDraft[]>([]);
   const [sessionId, setSessionId] = useState<string | null>(null);
   const [isQueueOpen, setIsQueueOpen] = useState(false);
@@ -71,7 +69,7 @@ export function useDownloadSession({
       const message = String(downloadError).replace(/^Error: /, "");
       setError(
         message.includes("Sign in to confirm")
-          ? "YouTube просит подтвердить вход. Выберите браузер, где вы вошли в YouTube, и повторите загрузку."
+          ? "Сервис просит подтвердить вход. Выберите браузер, где вы авторизованы, и повторите загрузку."
           : message,
       );
     } finally {
@@ -124,6 +122,7 @@ export function useDownloadSession({
           });
         }
       }
+      if (destination !== "folder") await onLibraryChange?.();
     });
   const handleCloseQueue = async () => {
     if (operationInProgress.current || !sessionId) return;

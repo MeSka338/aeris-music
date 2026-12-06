@@ -30,7 +30,7 @@ export function useMusicLibrary() {
     setTracks((previous) =>
       previous.map((track) => (track.id === updated.id ? updated : track)),
     );
-    audioEngine.updateTrackTitle(updated.id, updated.title);
+    audioEngine.updateTrackMetadata(updated);
   };
   const removeTracks = async (ids: Iterable<string>) => {
     const removed = new Set<string>();
@@ -48,5 +48,21 @@ export function useMusicLibrary() {
     setError(errors.length ? errors.join("\n") : null);
     return removed;
   };
-  return { tracks, isLoading, error, addTracks, updateTrack, removeTracks };
+  const reload = async () => {
+    try {
+      setTracks(await getTracks());
+      setError(null);
+    } catch (error) {
+      setError(String(error));
+    }
+  };
+  return {
+    tracks,
+    isLoading,
+    error,
+    addTracks,
+    updateTrack,
+    removeTracks,
+    reload,
+  };
 }

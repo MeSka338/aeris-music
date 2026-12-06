@@ -34,7 +34,26 @@ export function useTrackSelection(visibleIds: string[]) {
       return next;
     });
   };
+  const reset = () => {
+    setSelectedIds(new Set());
+    setIsSelectionMode(false);
+    resetAnchor();
+  };
+  const toggleAll = () => {
+    const allSelected = visibleIds.every((id) => selectedIds.has(id));
+    setSelectedIds((previous) => {
+      const next = new Set(previous);
+      for (const id of visibleIds) {
+        if (allSelected) next.delete(id);
+        else next.add(id);
+      }
+      return next;
+    });
+    resetAnchor();
+  };
   return {
+    reset,
+    toggleAll,
     selectedIds,
     isSelectionMode,
     toggleMode,

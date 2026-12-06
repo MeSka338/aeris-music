@@ -97,7 +97,7 @@ fn download_playlist(
     url: String,
     cookies_browser: Option<String>,
 ) -> Result<YoutubeDownloadResult, String> {
-    validate_youtube_url(&url)?;
+    validate_download_url(&url)?;
     let session_dir = session_dir(&app, &session_id)?;
     // Never reuse a previous session or overwrite its drafts.
     fs::create_dir_all(session_dir.parent().ok_or("Нет папки загрузок")?)
@@ -146,16 +146,21 @@ fn stage_playlist(
     if !info.is_object() {
         return Err(error_details(&String::from_utf8_lossy(&output.stderr)));
     }
-    let mut items = playlist_items(&info)?;
+    let mut items = playlist_items(&info, url)?;
     emit(Some(items.clone()), None);
     for item in &mut items {
         item.status = "downloading".into();
         emit(None, Some(item.clone()));
         let item_dir = session_dir.join(&item.id);
         let result = (|| {
-            validate_youtube_url(&item.url)?;
+            validate_download_url(&item.url)?;
             fs::create_dir(&item_dir).map_err(|e| e.to_string())?;
             let mut command = make_command()?;
+            let soundcloud = is_soundcloud_url(&item.url);
+            if soundcloud {
+                // SoundCloud also serves Opus; normalize it to a library-supported format.
+                command.args(["--extract-audio", "--audio-format", "mp3"]);
+            }
             command
                 .args([
                     "--no-playlist",
@@ -171,7 +176,11 @@ fn stage_playlist(
                     "--convert-thumbnails",
                     "jpg",
                     "--format",
-                    "bestaudio[ext=m4a]/bestaudio[ext=mp3]",
+                    if soundcloud {
+                        "bestaudio"
+                    } else {
+                        "bestaudio[ext=m4a]/bestaudio[ext=mp3]"
+                    },
                     "--output",
                 ])
                 .arg(item_dir.join("audio.%(ext)s"))
@@ -236,7 +245,7 @@ fn stage_playlist(
     Ok(YoutubeDownloadResult { items })
 }
 
-fn playlist_items(info: &Value) -> Result<Vec<DownloadItem>, String> {
+fn playlist_items(info: &Value, source_url: &str) -> Result<Vec<DownloadItem>, String> {
     let entries = info
         .get("entries")
         .and_then(Value::as_array)
@@ -250,13 +259,25 @@ fn playlist_items(info: &Value) -> Result<Vec<DownloadItem>, String> {
         .enumerate()
         .map(|(index, entry)| {
             let id = entry.get("id").and_then(Value::as_str).unwrap_or_default();
-            let url = entry
-                .get("webpage_url")
-                .or_else(|| entry.get("url"))
-                .and_then(Value::as_str)
-                .filter(|url| url.starts_with("https://"))
+            let url = ["webpage_url", "url"]
+                .iter()
+                .filter_map(|key| entry.get(key).and_then(Value::as_str))
+                .find(|url| validate_download_url(url).is_ok())
                 .map(str::to_string)
-                .unwrap_or_else(|| format!("https://www.youtube.com/watch?v={id}"));
+                .unwrap_or_else(|| {
+                    if info.get("entries").is_none() {
+                        source_url.trim().to_string()
+                    } else if is_soundcloud_url(source_url) {
+                        // Flat SoundCloud playlists can contain only numeric track IDs.
+                        if !id.is_empty() && id.bytes().all(|byte| byte.is_ascii_digit()) {
+                            format!("https://api-v2.soundcloud.com/tracks/{id}")
+                        } else {
+                            String::new()
+                        }
+                    } else {
+                        format!("https://www.youtube.com/watch?v={id}")
+                    }
+                });
             DownloadItem {
                 id: index.to_string(),
                 title: entry
@@ -357,7 +378,7 @@ fn error_details(stderr: &str) -> String {
         .collect::<Vec<_>>()
         .join("\n");
     if details.trim().is_empty() {
-        "Не удалось скачать аудио с YouTube".into()
+        "Не удалось скачать аудио с YouTube или SoundCloud".into()
     } else {
         details
     }
@@ -488,24 +509,49 @@ pub fn discard_youtube_download(
     Ok(())
 }
 
-fn validate_youtube_url(url: &str) -> Result<(), String> {
-    let Some((scheme, rest)) = url.trim().split_once("://") else {
-        return Err("Введите ссылку на YouTube".into());
-    };
-    if scheme != "https" {
+fn is_soundcloud_url(url: &str) -> bool {
+    tauri::Url::parse(url.trim())
+        .ok()
+        .and_then(|url| url.host_str().map(str::to_owned))
+        .is_some_and(|host| {
+            matches!(
+                host.as_str(),
+                "soundcloud.com"
+                    | "www.soundcloud.com"
+                    | "m.soundcloud.com"
+                    | "on.soundcloud.com"
+                    | "soundcloud.app.goo.gl"
+                    | "api.soundcloud.com"
+                    | "api-v2.soundcloud.com"
+            )
+        })
+}
+
+fn validate_download_url(url: &str) -> Result<(), String> {
+    let parsed = tauri::Url::parse(url.trim())
+        .map_err(|_| "Введите ссылку на YouTube или SoundCloud".to_string())?;
+    if parsed.scheme() != "https" {
         return Err("Ссылка должна начинаться с https://".into());
     }
-    let host = rest
-        .split('/')
-        .next()
-        .unwrap_or_default()
-        .to_ascii_lowercase();
-    let host = host.strip_prefix("www.").unwrap_or(&host);
-    if !matches!(
-        host,
-        "youtube.com" | "m.youtube.com" | "music.youtube.com" | "youtu.be"
-    ) {
-        return Err("Пока поддерживаются только ссылки youtube.com и youtu.be".into());
+    if !parsed.username().is_empty()
+        || parsed.password().is_some()
+        || parsed.port().is_some_and(|port| port != 443)
+    {
+        return Err("Ссылка содержит неподдерживаемые параметры подключения".into());
+    }
+    if !is_soundcloud_url(url)
+        && !matches!(
+            parsed.host_str(),
+            Some(
+                "youtube.com"
+                    | "www.youtube.com"
+                    | "m.youtube.com"
+                    | "music.youtube.com"
+                    | "youtu.be"
+            )
+        )
+    {
+        return Err("Поддерживаются ссылки на YouTube и SoundCloud".into());
     }
     Ok(())
 }
@@ -515,12 +561,64 @@ mod tests {
     use super::*;
 
     #[test]
+    fn soundcloud_links_and_playlist_entries_keep_their_source() {
+        for url in [
+            "https://soundcloud.com/artist/track",
+            "https://www.soundcloud.com/artist/sets/album",
+            "https://m.soundcloud.com/artist/track?si=shared",
+            "https://on.soundcloud.com/abc123",
+            "https://soundcloud.app.goo.gl/abc123",
+        ] {
+            assert!(validate_download_url(url).is_ok(), "{url}");
+        }
+        for url in [
+            "https://soundcloud.com.evil.example/track",
+            "https://evil.example/soundcloud.com/track",
+            "https://soundcloud.com@evil.example/track",
+            "http://soundcloud.com/artist/track",
+            "https://soundcloud.com:8080/artist/track",
+        ] {
+            assert!(validate_download_url(url).is_err(), "{url}");
+        }
+        let items = playlist_items(
+            &serde_json::json!({"entries": [
+                {"id":"123", "url":"https://api-v2.soundcloud.com/tracks/123?secret_token=s-test"},
+                {"id":"456", "webpage_url":"https://soundcloud.com/artist/song"},
+                {"id":"789"}, null
+            ]}),
+            "https://soundcloud.com/artist/sets/album",
+        )
+        .unwrap();
+        assert_eq!(
+            items[0].url,
+            "https://api-v2.soundcloud.com/tracks/123?secret_token=s-test"
+        );
+        assert_eq!(items[1].url, "https://soundcloud.com/artist/song");
+        assert_eq!(items[2].url, "https://api-v2.soundcloud.com/tracks/789");
+        assert!(items[3].url.is_empty());
+        let single = playlist_items(
+            &serde_json::json!({
+                "id":"123", "url":"https://cdn.example/audio.mp3"
+            }),
+            "https://soundcloud.com/artist/song/s-private",
+        )
+        .unwrap();
+        assert_eq!(
+            single[0].url,
+            "https://soundcloud.com/artist/song/s-private"
+        );
+    }
+
+    #[test]
     fn playlist_preserves_unavailable_and_duplicate_entries() {
-        let items = playlist_items(&serde_json::json!({"entries": [
-            {"id":"a", "title":"First", "url":"https://www.youtube.com/watch?v=a"},
-            {"id":"b", "title":"[Private video]"}, null,
-            {"id":"a", "title":"Repeated"}
-        ]}))
+        let items = playlist_items(
+            &serde_json::json!({"entries": [
+                {"id":"a", "title":"First", "url":"https://www.youtube.com/watch?v=a"},
+                {"id":"b", "title":"[Private video]"}, null,
+                {"id":"a", "title":"Repeated"}
+            ]}),
+            "https://youtube.com/playlist?list=test",
+        )
         .unwrap();
         assert_eq!(items.len(), 4);
         assert_eq!(items[3].id, "3");
@@ -532,12 +630,21 @@ mod tests {
     #[test]
     fn single_video_and_empty_playlist() {
         assert_eq!(
-            playlist_items(&serde_json::json!({"id":"a", "title":"Song"}))
-                .unwrap()
-                .len(),
+            playlist_items(
+                &serde_json::json!({"id":"a", "title":"Song"}),
+                "https://youtu.be/a"
+            )
+            .unwrap()
+            .len(),
             1
         );
-        assert!(playlist_items(&serde_json::json!({"entries":[]})).is_err());
+        assert!(
+            playlist_items(
+                &serde_json::json!({"entries":[]}),
+                "https://youtube.com/playlist?list=test"
+            )
+            .is_err()
+        );
     }
 
     #[test]
@@ -555,7 +662,47 @@ mod tests {
             assert!(validate_id(id).is_err());
         }
         assert!(validate_id("download-123").is_ok());
-        assert!(validate_youtube_url("https://youtube.com.evil.example/watch?v=a").is_err());
+        assert!(validate_download_url("https://youtube.com.evil.example/watch?v=a").is_err());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn soundcloud_playlist_stages_audio_with_conversion_and_metadata() {
+        let dir =
+            std::env::temp_dir().join(format!("music-soundcloud-test-{}", std::process::id()));
+        fs::create_dir_all(&dir).unwrap();
+        let fixture = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/silence.m4a");
+        let mut command_index = 0;
+        let result = stage_playlist(&dir, "https://soundcloud.com/artist/sets/album", || {
+            let mut command = Command::new("sh");
+            if command_index == 0 {
+                command.args(["-c", "printf '%s' \"$1\"", "test"])
+                    .arg(serde_json::json!({"entries": [{
+                        "id":"123", "title":"SoundCloud song",
+                        "url":"https://api-v2.soundcloud.com/tracks/123"
+                    }]}).to_string());
+            } else {
+                command.args(["-c", r#"
+                    source=$1; destination=$2; shift 2
+                    case " $* " in *" --extract-audio --audio-format mp3 "*) ;; *) exit 2 ;; esac
+                    case " $* " in *" https://api-v2.soundcloud.com/tracks/123 "*) ;; *) exit 3 ;; esac
+                    cp "$source" "$destination"
+                    printf '%s\n' "$destination"
+                "#, "test"]).arg(&fixture).arg(dir.join("0/audio.m4a"));
+            }
+            command_index += 1;
+            Ok(command)
+        }, |_, _| {}).unwrap();
+        assert_eq!(command_index, 2);
+        assert_eq!(
+            result.items[0].status, "ready",
+            "{:?}",
+            result.items[0].error
+        );
+        assert!(result.items[0].track.is_some());
+        assert!(dir.join("0/audio.m4a").is_file());
+        assert!(!dir.join("library.json").exists());
+        fs::remove_dir_all(dir).unwrap();
     }
 
     #[cfg(unix)]

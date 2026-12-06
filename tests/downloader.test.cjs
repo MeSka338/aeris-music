@@ -103,7 +103,12 @@ function item(id, status = "ready") {
         : null,
   };
 }
-function setup({ save, listenerError } = {}) {
+function setup({
+  save,
+  listenerError,
+  destination = "library",
+  onLibraryChange,
+} = {}) {
   const result = deferred();
   const calls = { downloads: [], saves: [], discards: [], unlisten: 0 };
   let notify;
@@ -135,11 +140,11 @@ function setup({ save, listenerError } = {}) {
   );
   const settings = {
     url: "https://youtube.com/playlist?list=test",
-    destination: "library",
+    destination,
     folderPath: "",
     cookiesBrowser: "",
   };
-  const renderSession = () => render(settings);
+  const renderSession = () => render(settings, onLibraryChange);
   const start = () => {
     void renderSession().handleDownload();
   };
@@ -191,13 +196,11 @@ test("deleting a draft removes its files and excludes it from later saves", asyn
   await app.render().handleRemove("0");
   assert.deepEqual(app.calls.discards[0], ["test-session", "0"]);
   assert.equal(app.render().items[0].status, "removed");
-  app
-    .render()
-    .updateItem({
-      ...item("1"),
-      track: { ...item("1").track, title: "Edited title", album: "New album" },
-      customCoverPath: "/chosen/cover.png",
-    });
+  app.render().updateItem({
+    ...item("1"),
+    track: { ...item("1").track, title: "Edited title", album: "New album" },
+    customCoverPath: "/chosen/cover.png",
+  });
   app.render().handleSave();
   await flush();
   assert.equal(app.calls.saves.length, 1);
@@ -390,4 +393,23 @@ test("import statuses keep duplicates and errors independent from successful fil
     imported.map((track) => track.id),
     ["1", "2"],
   );
+});
+
+test("saving a download batch refreshes the library once, while folder-only saves do not", async () => {
+  for (const destination of ["library", "both", "folder"]) {
+    let refreshes = 0;
+    const app = setup({
+      destination,
+      onLibraryChange: () => {
+        refreshes++;
+      },
+    });
+    app.start();
+    await flush();
+    app.result.resolve({ items: [item("a"), item("b")] });
+    await flush();
+    await app.render().handleSave();
+    assert.equal(app.calls.saves.length, 2);
+    assert.equal(refreshes, destination === "folder" ? 0 : 1);
+  }
 });
