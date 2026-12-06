@@ -82,7 +82,8 @@ pub fn update_track_cover(
     id: String,
     source_path: String,
 ) -> Result<Track, String> {
-    let source = Path::new(&source_path);
+    let selected = crate::selected_file::SelectedFile::open(&app, &source_path)?;
+    let source = selected.path();
 
     if !source.is_file() {
         return Err("Image does not exist".to_string());
@@ -152,7 +153,8 @@ pub fn get_tracks(app: tauri::AppHandle) -> Result<Vec<Track>, String> {
 #[tauri::command]
 pub fn import_track(app: tauri::AppHandle, source_path: String) -> Result<Track, String> {
     // 1. Получаем путь к оригинальному файлу
-    let source = Path::new(&source_path);
+    let selected = crate::selected_file::SelectedFile::open(&app, &source_path)?;
+    let source = selected.path();
 
     if !source.is_file() {
         return Err("File does not exist".to_string());

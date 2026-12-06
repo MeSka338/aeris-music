@@ -1,6 +1,7 @@
 mod downloader;
 mod library;
 mod metadata;
+mod selected_file;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {

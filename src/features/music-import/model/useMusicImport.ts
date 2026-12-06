@@ -5,7 +5,16 @@ import type { Track } from "@/entities/track/model/types";
 import type { ImportFile, ImportFileStatus } from "./types";
 import { getImportStats } from "../lib/getImportStats";
 
-const getFileName = (path: string) => path.split(/[\\/]/).pop() || path;
+const getFileName = (path: string) => {
+  if (path.startsWith("file://")) {
+    try {
+      return decodeURIComponent(new URL(path).pathname.split("/").pop() || path);
+    } catch {
+      // Keep the original name if the picker returns a malformed URL.
+    }
+  }
+  return path.split(/[\\/]/).pop() || path;
+};
 
 export function useMusicImport(onImported: (tracks: Track[]) => void) {
   const [files, setFiles] = useState<ImportFile[]>([]);

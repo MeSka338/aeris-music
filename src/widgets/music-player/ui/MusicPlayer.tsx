@@ -9,6 +9,7 @@ import { VolumeControls } from "./volume-controls";
 import s from "./MusicPlayer.module.scss";
 
 export const MusicPlayer = () => {
+  useEffect(() => registerMediaControls(audioEngine), []);
   const audioState = useAudioState();
   const currentTrack = audioEngine.getCurrentTrack();
   const coverUrl = useTrackCoverUrl(currentTrack);
@@ -52,3 +53,5 @@ export const MusicPlayer = () => {
     </div>
   );
 };
+import { useEffect } from "react";
+import { registerMediaControls } from "@/shared/lib/audio/mediaControls";
