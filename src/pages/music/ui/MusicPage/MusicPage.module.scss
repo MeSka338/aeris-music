@@ -539,6 +539,7 @@
   display: flex;
   flex-direction: column;
   align-items: center;
+  gap: 0;
   padding: 38px 12px;
   text-align: center;
 }
@@ -569,25 +570,8 @@
 }
 
 .error {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 12px;
-  border-radius: 6px;
-  background: rgba(232, 164, 160, 0.0784313725);
-  color: #e8a4a0;
   font-size: 12px;
   line-height: 1.6;
-  overflow-wrap: anywhere;
-}
-
-.error button {
-  flex-shrink: 0;
-  margin-left: auto;
-  width: 36px;
-  height: 36px;
-  background: none;
-  border: 0;
 }
 
 .downloads {

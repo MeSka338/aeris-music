@@ -4,6 +4,7 @@ import { emptyDecisions, useSyncReview } from "../../model/useSyncReview";
 import { SyncConflicts } from "../SyncConflicts";
 import { ManualTrackMatch } from "../ManualTrackMatch";
 import { formatBytes } from "@/shared/lib/format";
+import { Button } from "@/shared/ui/Button";
 import s from "./SyncReview.module.scss";
 export function SyncReview({
   plan,
@@ -110,16 +111,18 @@ export function SyncReview({
         </section>
       )}
       <ManualTrackMatch review={review} />
-      <button
-        className={s.text}
+      <Button
+        variant="text"
         disabled={pending}
         onClick={() => void decide(emptyDecisions())}
       >
         Сбросить решения
-      </button>
+      </Button>
       <div className={s.stickyActions}>
-        <button
-          className={s.primary}
+        <Button
+          variant="primary"
+          size="large"
+          className={s.action}
           disabled={pending || plan.conflicts.length > 0}
           onClick={() => void run(() => syncApi.start())}
         >
@@ -128,7 +131,7 @@ export function SyncReview({
             : unchanged
               ? "Завершить сверку"
               : "Начать синхронизацию"}
-        </button>
+        </Button>
         <p>Изменения вступят в силу после передачи и проверки файлов.</p>
       </div>
     </>

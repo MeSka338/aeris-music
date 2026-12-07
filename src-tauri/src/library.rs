@@ -124,8 +124,6 @@ pub fn update_track_cover(
 
     let cover_file_name = save_cover(&dir, &cover_id, &data, &extension)?;
 
-    repo.archive(track, "Заменена обложка")?;
-
     track.cover_file_name = Some(cover_file_name);
 
     let updated_track = track.clone();
@@ -255,15 +253,11 @@ pub fn delete_track(app: tauri::AppHandle, id: String) -> Result<(), String> {
     repo.ensure_writable()?;
     let mut tracks = repo.data.tracks.clone();
 
-    let track = tracks
-        .iter()
-        .find(|track| track.id == id)
-        .ok_or("Track not found".to_string())?;
-
-    let removed = track.clone();
+    if !tracks.iter().any(|track| track.id == id) {
+        return Err("Track not found".into());
+    }
     tracks.retain(|track| track.id != id);
     repo.transaction(|repo| {
-        repo.archive(&removed, "Удалён из медиатеки")?;
         repo.data.collections.favorites.retain(|v| v != &id);
         for playlist in &mut repo.data.collections.playlists {
             playlist.track_ids.retain(|v| v != &id);

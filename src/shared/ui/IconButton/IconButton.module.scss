@@ -68,6 +68,17 @@
       }
     }
   }
+
+  &_ghost {
+    background: transparent;
+    color: var(--color-muted);
+    &:hover:not(:disabled) {
+      background: var(--color-raised);
+    }
+    &[aria-pressed="true"] {
+      color: var(--color-accent);
+    }
+  }
 }
 
 .icon {

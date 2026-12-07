@@ -1,5 +1,5 @@
 //! The only writer of library state. Files are immutable once imported; SQLite
-//! commits metadata/collections together and keeps recovery records for removals.
+//! commits metadata and collections together.
 use crate::library::Track;
 use rusqlite::{Connection, OptionalExtension, params};
 use serde::{Deserialize, Serialize};
@@ -34,14 +34,6 @@ pub struct Library {
     pub identities: BTreeMap<String, String>,
     pub revision: u64,
 }
-#[derive(Clone, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct Recovery {
-    pub id: String,
-    pub track: Track,
-    pub sync_id: String,
-    pub reason: String,
-}
 pub struct Repository {
     pub dir: PathBuf,
     pub db: Connection,
@@ -63,7 +55,7 @@ impl Repository {
         }
         db.busy_timeout(Duration::from_secs(5))
             .map_err(|e| e.to_string())?;
-        db.execute_batch("PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL; CREATE TABLE IF NOT EXISTS library(id INTEGER PRIMARY KEY CHECK(id=1), body TEXT NOT NULL); CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY, body TEXT NOT NULL); CREATE TABLE IF NOT EXISTS recovery(id TEXT PRIMARY KEY, body TEXT NOT NULL); PRAGMA user_version=1;").map_err(|e|e.to_string())?;
+        db.execute_batch("PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL; CREATE TABLE IF NOT EXISTS library(id INTEGER PRIMARY KEY CHECK(id=1), body TEXT NOT NULL); CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY, body TEXT NOT NULL); PRAGMA user_version=1;").map_err(|e|e.to_string())?;
         let body: Option<String> = db
             .query_row("SELECT body FROM library WHERE id=1", [], |r| r.get(0))
             .optional()
@@ -145,29 +137,6 @@ impl Repository {
             .map_err(|e| e.to_string())?;
         Ok(())
     }
-    pub fn archive(&self, track: &Track, reason: &str) -> Result<()> {
-        let recovery = Recovery {
-            id: Uuid::new_v4().to_string(),
-            track: track.clone(),
-            sync_id: self
-                .data
-                .identities
-                .get(&track.id)
-                .cloned()
-                .unwrap_or_default(),
-            reason: reason.into(),
-        };
-        self.db
-            .execute(
-                "INSERT INTO recovery(id,body) VALUES(?1,?2)",
-                params![
-                    recovery.id,
-                    serde_json::to_string(&recovery).map_err(|e| e.to_string())?
-                ],
-            )
-            .map_err(|e| e.to_string())?;
-        Ok(())
-    }
     pub fn transaction<T>(&mut self, f: impl FnOnce(&mut Self) -> Result<T>) -> Result<T> {
         self.db
             .execute_batch("BEGIN IMMEDIATE")
@@ -228,60 +197,4 @@ pub fn save_collections(
 pub fn get_collections(app: tauri::AppHandle) -> Result<Collections> {
     let r = Repository::open(&crate::library::get_library_dir(&app)?)?;
     Ok(r.data.collections)
-}
-#[tauri::command(async)]
-pub fn get_recovery(app: tauri::AppHandle) -> Result<Vec<Recovery>> {
-    let r = Repository::open(&crate::library::get_library_dir(&app)?)?;
-    let mut q =
-        r.db.prepare("SELECT body FROM recovery ORDER BY rowid DESC")
-            .map_err(|e| e.to_string())?;
-    q.query_map([], |row| row.get::<_, String>(0))
-        .map_err(|e| e.to_string())?
-        .map(|v| serde_json::from_str(&v.map_err(|e| e.to_string())?).map_err(|e| e.to_string()))
-        .collect()
-}
-#[tauri::command(async)]
-pub fn restore_track(app: tauri::AppHandle, recovery_id: String) -> Result<()> {
-    let mut r = Repository::open(&crate::library::get_library_dir(&app)?)?;
-    r.ensure_writable()?;
-    let body: String =
-        r.db.query_row(
-            "SELECT body FROM recovery WHERE id=?1",
-            [&recovery_id],
-            |row| row.get(0),
-        )
-        .map_err(|e| e.to_string())?;
-    let recovery: Recovery = serde_json::from_str(&body).map_err(|e| e.to_string())?;
-    if !r
-        .dir
-        .join("music")
-        .join(&recovery.track.file_name)
-        .is_file()
-    {
-        return Err("Исходный файл отсутствует".into());
-    }
-    r.transaction(|r| {
-        let current = r
-            .data
-            .tracks
-            .iter()
-            .find(|t| t.id == recovery.track.id)
-            .cloned();
-        if let Some(track) = current {
-            r.archive(&track, "Заменён при восстановлении")?;
-        }
-        r.data.tracks.retain(|t| t.id != recovery.track.id);
-        let sync_id = r
-            .data
-            .identities
-            .get(&recovery.track.id)
-            .cloned()
-            .unwrap_or(recovery.sync_id);
-        r.data.identities.insert(recovery.track.id.clone(), sync_id);
-        r.data.tracks.insert(0, recovery.track);
-        r.save()?;
-        r.db.execute("DELETE FROM recovery WHERE id=?1", [recovery_id])
-            .map_err(|e| e.to_string())?;
-        Ok(())
-    })
 }

@@ -1,6 +1,6 @@
 import type { ButtonHTMLAttributes } from "react";
 import clsx from "clsx";
-import { Icon, type IconName } from "@/shared/ui/Icon";
+import { AppIcon, type AppIconName } from "@/shared/ui/AppIcon";
 
 import s from "./IconButton.module.scss";
 
@@ -8,8 +8,8 @@ type IconButtonProps = Omit<
   ButtonHTMLAttributes<HTMLButtonElement>,
   "children"
 > & {
-  name: IconName;
-  variant?: "default" | "accent";
+  name: AppIconName;
+  variant?: "default" | "accent" | "ghost";
   active?: boolean;
 };
 
@@ -30,7 +30,7 @@ export const IconButton = ({
       {...props}
       aria-pressed={active}
     >
-      <Icon name={name} className={s.icon} />
+      <AppIcon name={name} className={s.icon} />
     </button>
   );
 };

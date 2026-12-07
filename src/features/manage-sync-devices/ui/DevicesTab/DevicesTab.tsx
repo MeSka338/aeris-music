@@ -1,4 +1,5 @@
 import { useSyncDevices } from "../../model/useSyncDevices";
+import { Button } from "@/shared/ui/Button";
 import s from "./DevicesTab.module.scss";
 export function DevicesTab({ active }: { active: boolean }) {
   const { peers, pending, locked, forget } = useSyncDevices();
@@ -13,13 +14,13 @@ export function DevicesTab({ active }: { active: boolean }) {
         peers.map((p) => (
           <div className={s.device} key={p.id}>
             <span>{p.name}</span>
-            <button
-              className={s.text}
+            <Button
+              variant="text"
               disabled={pending || active || locked}
               onClick={() => void forget(p.id)}
             >
               Забыть устройство
-            </button>
+            </Button>
           </div>
         ))
       ) : (

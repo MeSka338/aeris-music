@@ -5,13 +5,15 @@ import { Icon, type IconName } from "@/shared/ui/Icon";
 import s from "./Button.module.scss";
 
 type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
-  variant?: "primary" | "default";
+  variant?: "primary" | "default" | "text";
+  size?: "default" | "large";
   icon?: IconName;
   error?: boolean;
 };
 
 export const Button = ({
   variant = "default",
+  size = "default",
   icon,
   error = false,
   className,
@@ -23,6 +25,7 @@ export const Button = ({
   const classes = clsx(
     s.root,
     s[`variant_${variant}`],
+    size === "large" && s.size_large,
     error && s.error,
     className,
   );

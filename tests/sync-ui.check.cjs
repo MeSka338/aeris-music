@@ -112,7 +112,6 @@ async function mock(context, role) {
               { id: "known", name: role === "host" ? "iPhone" : "Mac" },
             ];
           if (cmd === "sync_get_comparison") return structuredClone(comparison);
-          if (cmd === "get_recovery") return [];
           if (cmd === "sync_prepare")
             return set({
               sessionId: "host-session",
@@ -207,6 +206,10 @@ async function mock(context, role) {
     name: "Синхронизация по Wi-Fi",
     exact: true,
   });
+  assert.equal(
+    await dialog.getByRole("button", { name: "Восстановление" }).count(),
+    0,
+  );
   await dialog
     .getByRole("button", { name: "Подготовить соединение", exact: true })
     .click();
@@ -333,17 +336,11 @@ async function mock(context, role) {
     .getByRole("button", { name: "Забыть устройство", exact: true })
     .first()
     .waitFor();
-  await panel
-    .getByRole("button", { name: "Восстановление", exact: true })
-    .click();
-  await panel
-    .getByText("Сохранённых записей пока нет.", { exact: true })
-    .waitFor();
   assert.deepEqual(errors, []);
   await mobile.close();
   await browser.close();
   console.log(
-    "PASS: host QR, persisted session UI, client preview/conflict decision, transfer/interruption/resume/commit states, current-peer reconnection, device and recovery states, responsive 320–1440, no runtime errors",
+    "PASS: host QR, persisted session UI, client preview/conflict decision, transfer/interruption/resume/commit states, current-peer reconnection, device states, responsive 320–1440, no runtime errors",
   );
 })().catch((error) => {
   console.error(error);

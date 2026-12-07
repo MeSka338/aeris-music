@@ -30,10 +30,17 @@ const paths: Partial<Record<AppIconName, string>> = {
   check: "m5 12 4 4L19 6",
   download: "M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5",
 };
-export function AppIcon({ name }: { name: AppIconName }) {
+export function AppIcon({
+  name,
+  className,
+}: {
+  name: AppIconName;
+  className?: string;
+}) {
   const path = paths[name];
   return path ? (
     <svg
+      className={className}
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
@@ -45,6 +52,6 @@ export function AppIcon({ name }: { name: AppIconName }) {
       <path d={path} />
     </svg>
   ) : (
-    <Icon name={name as IconName} />
+    <Icon name={name as IconName} className={className} />
   );
 }

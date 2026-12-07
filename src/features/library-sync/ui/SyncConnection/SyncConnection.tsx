@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { isTauri } from "@tauri-apps/api/core";
 import { type Peer, useSyncSession, syncApi } from "@/entities/sync-session";
+import { Button } from "@/shared/ui/Button";
 
 import s from "./SyncConnection.module.scss";
 export function SyncConnection({
@@ -25,37 +26,42 @@ export function SyncConnection({
             обоих.
           </p>
           {isHost ? (
-            <button
-              className={s.primary}
+            <Button
+              variant="primary"
+              size="large"
+              className={s.action}
               disabled={pending || !isTauri()}
               onClick={() => void run(() => syncApi.prepare())}
             >
               Подготовить соединение
-            </button>
+            </Button>
           ) : (
             <>
-              <button
-                className={s.primary}
+              <Button
+                variant="primary"
+                size="large"
+                className={s.action}
                 disabled={pending || scanning || !isTauri()}
                 onClick={() => void scanQr()}
               >
                 Сканировать QR на компьютере
-              </button>
+              </Button>
               {peers.map((p) => (
-                <button
+                <Button
                   key={p.id}
-                  className={s.secondary}
+                  size="large"
+                  className={s.action}
                   disabled={pending}
                   onClick={() =>
                     void run(() => syncApi.connect(undefined, p.id))
                   }
                 >
                   Подключиться: {p.name}
-                </button>
+                </Button>
               ))}
-              <button className={s.text} onClick={() => setManualQr(!manualQr)}>
+              <Button variant="text" onClick={() => setManualQr(!manualQr)}>
                 Вставить код подключения
-              </button>
+              </Button>
             </>
           )}
         </div>
@@ -76,9 +82,14 @@ export function SyncConnection({
               placeholder="aero-sync:…"
             />
           </label>
-          <button className={s.secondary} disabled={pending || !qrText.trim()}>
+          <Button
+            type="submit"
+            size="large"
+            className={s.action}
+            disabled={pending || !qrText.trim()}
+          >
             Подключиться
-          </button>
+          </Button>
         </form>
       )}
     </>

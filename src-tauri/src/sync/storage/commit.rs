@@ -71,13 +71,6 @@ pub fn apply(r: &mut Repository, session: &str, result: &Snapshot, peer: &str) -
         tracks.push(track);
     }
     r.transaction(|r| {
-        for t in &old.tracks {
-            if !tracks.iter().any(|n| {
-                n.id == t.id && n.file_name == t.file_name && n.cover_file_name == t.cover_file_name
-            }) {
-                r.archive(t, "Изменён при синхронизации")?;
-            }
-        }
         r.data.tracks = tracks;
         r.data.identities = identity;
         r.data.collections = Collections {

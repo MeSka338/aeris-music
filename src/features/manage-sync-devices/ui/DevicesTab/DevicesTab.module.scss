@@ -3,16 +3,6 @@
   line-height: 1.4;
   margin-bottom: 12px;
 }
-.text {
-  min-height: 44px;
-  background: none;
-  border: 0;
-  color: var(--color-accent) !important;
-  padding: 8px;
-  font-size: 12px;
-  line-height: 1.5;
-}
-
 .hint {
   font-size: 13px;
   line-height: 1.7;
@@ -36,15 +26,6 @@
   overflow-wrap: anywhere;
 }
 
-.device small {
-  display: block;
-  color: var(--color-muted);
-  font-size: 11px;
-  margin-top: 6px;
-}
-
 @media (max-width: 760px) {
-  .device {
-    flex-wrap: wrap;
-  }
+  .device { flex-wrap: wrap; }
 }

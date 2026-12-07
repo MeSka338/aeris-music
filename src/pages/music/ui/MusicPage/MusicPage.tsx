@@ -13,6 +13,8 @@ import { MusicDownloader } from "@/widgets/music-downloader";
 import { AddMusicModal } from "@/features/music-import";
 import { EditTrackModal } from "@/features/edit-track";
 import { AppIcon } from "@/shared/ui/AppIcon";
+import { Alert } from "@/shared/ui/Alert";
+import { EmptyState } from "@/shared/ui/EmptyState";
 import { LibraryActions, sorts, type Sheet } from "../LibraryActions";
 import { AppPlayer } from "../AppPlayer";
 import { SyncButton } from "@/widgets/library-sync";
@@ -383,20 +385,18 @@ export function MusicPage() {
         }
       >
         {syncSession.locked && (
-          <div className={s.syncNotice} role="status">
+          <Alert variant="info" className={s.syncNotice}>
             Коллекция синхронизируется. Прослушивание доступно; изменения можно
             будет внести после завершения сеанса.
-          </div>
+          </Alert>
         )}
         {(error || library.error || collections.error) && (
-          <div className={s.error} role="alert">
+          <Alert
+            className={s.error}
+            onDismiss={error ? () => setError(null) : undefined}
+          >
             {error || library.error || collections.error}
-            {error && (
-              <button onClick={() => setError(null)} aria-label="Скрыть ошибку">
-                <AppIcon name="close" />
-              </button>
-            )}
-          </div>
+          </Alert>
         )}
         <div hidden={page === "downloads"}>
           <section className={s.intro}>
@@ -588,29 +588,31 @@ export function MusicPage() {
                 ))}
               </div>
             ) : (
-              <div className={s.empty}>
-                <AppIcon
-                  name={view.category === "playlists" ? "playlist" : "album"}
-                />
-                <h3>
-                  {query ? "Ничего не найдено" : "Здесь будут ваши коллекции"}
-                </h3>
-                <p>
-                  {query
+              <EmptyState
+                className={s.empty}
+                icon={view.category === "playlists" ? "playlist" : "album"}
+                title={
+                  query ? "Ничего не найдено" : "Здесь будут ваши коллекции"
+                }
+                description={
+                  query
                     ? "Попробуйте другое название."
                     : view.category === "playlists"
                       ? "Создайте плейлист и добавляйте треки через меню ⋯."
-                      : "Добавьте музыку с информацией об альбоме и исполнителе."}
-                </p>
-                {!query && view.category === "playlists" && (
-                  <button
-                    className={s.primaryButton}
-                    onClick={() => playlistForm()}
-                  >
-                    Создать плейлист
-                  </button>
-                )}
-              </div>
+                      : "Добавьте музыку с информацией об альбоме и исполнителе."
+                }
+                action={
+                  !query &&
+                  view.category === "playlists" && (
+                    <button
+                      className={s.primaryButton}
+                      onClick={() => playlistForm()}
+                    >
+                      Создать плейлист
+                    </button>
+                  )
+                }
+              />
             )
           ) : tracks.length ? (
             <>
@@ -622,49 +624,50 @@ export function MusicPage() {
               <ul className={s.trackList}>{tracks.map(row)}</ul>
             </>
           ) : (
-            <div className={s.empty}>
-              <AppIcon
-                name={view.category === "favorites" ? "heart" : "music"}
-              />
-              <h3>
-                {query
+            <EmptyState
+              className={s.empty}
+              icon={view.category === "favorites" ? "heart" : "music"}
+              title={
+                query
                   ? "Ничего не найдено"
                   : view.category === "favorites"
                     ? "Любимое — в одном месте"
                     : view.category === "playlists"
                       ? "Добавьте первые треки"
-                      : "Ваша музыка начинается здесь"}
-              </h3>
-              <p>
-                {query
+                      : "Ваша музыка начинается здесь"
+              }
+              description={
+                query
                   ? "Попробуйте другой запрос."
                   : view.category === "favorites"
                     ? "Нажмите на сердце рядом с треком."
                     : view.category === "playlists"
                       ? "Откройте меню трека в медиатеке и выберите «В плейлист»."
-                      : "Импортируйте файлы или скачайте музыку по ссылке."}
-              </p>
-              {query ? (
-                <button className={s.textButton} onClick={() => setQuery("")}>
-                  Сбросить поиск
-                </button>
-              ) : (
-                <button
-                  className={s.textButton}
-                  onClick={() =>
-                    page === "home" ||
+                      : "Импортируйте файлы или скачайте музыку по ссылке."
+              }
+              action={
+                query ? (
+                  <button className={s.textButton} onClick={() => setQuery("")}>
+                    Сбросить поиск
+                  </button>
+                ) : (
+                  <button
+                    className={s.textButton}
+                    onClick={() =>
+                      page === "home" ||
+                      (view.category === "all" && page === "library")
+                        ? setImportOpen(true)
+                        : navigate("library")
+                    }
+                  >
+                    {page === "home" ||
                     (view.category === "all" && page === "library")
-                      ? setImportOpen(true)
-                      : navigate("library")
-                  }
-                >
-                  {page === "home" ||
-                  (view.category === "all" && page === "library")
-                    ? "Добавить музыку"
-                    : "Открыть медиатеку"}
-                </button>
-              )}
-            </div>
+                      ? "Добавить музыку"
+                      : "Открыть медиатеку"}
+                  </button>
+                )
+              }
+            />
           )}
         </div>
         <div className={s.downloads} hidden={page !== "downloads"}>

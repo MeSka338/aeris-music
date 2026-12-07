@@ -23,4 +23,3 @@ export { useTrackCoverUrl } from "./model/useTrackCoverUrl";
 export { TrackCover } from "./ui/TrackCover";
 export { TrackListHeader } from "./ui/TrackListHeader";
 export { TrackListItem } from "./ui/TrackListItem";
-export { getRecovery, restoreTrack, type Recovery } from "./api/recovery";

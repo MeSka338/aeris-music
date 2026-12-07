@@ -30,8 +30,6 @@ pub fn run() {
             repository::initialize_collections,
             repository::get_collections,
             repository::save_collections,
-            repository::get_recovery,
-            repository::restore_track,
             sync::sync_get_state,
             sync::sync_preview_cover,
             sync::sync_get_comparison,

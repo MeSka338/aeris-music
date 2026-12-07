@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import type { Session } from "@/entities/sync-session";
+import { Button } from "@/shared/ui/Button";
 import s from "./PairingView.module.scss";
 export function PairingView({
   session,
@@ -31,14 +32,16 @@ export function PairingView({
             ? "QR-код истёк. Создайте новый."
             : `Код действует ещё ${Math.max(0, Math.ceil((session.expiresAt || 0) - clock / 1000))} сек.`}
         </small>
-        <button
+        <Button
+          variant="text"
           className={s.text}
           disabled={pending}
           onClick={() => void refresh()}
         >
           Обновить QR
-        </button>
-        <button
+        </Button>
+        <Button
+          variant="text"
           className={s.text}
           onClick={() =>
             void navigator.clipboard
@@ -50,7 +53,7 @@ export function PairingView({
           }
         >
           Скопировать код подключения
-        </button>
+        </Button>
       </div>
     </div>
   );

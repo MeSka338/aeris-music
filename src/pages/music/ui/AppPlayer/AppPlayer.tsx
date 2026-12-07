@@ -11,6 +11,7 @@ import {
 import { SeekControl } from "@/features/seek-track";
 import { RangeSlider } from "@/shared/ui/RangeSlider";
 import { AppIcon, type AppIconName } from "@/shared/ui/AppIcon";
+import { IconButton } from "@/shared/ui/IconButton";
 import { AppDialog } from "@/shared/ui/AppDialog";
 import s from "./AppPlayer.module.scss";
 export function AppPlayer({
@@ -69,15 +70,15 @@ export function AppPlayer({
     pressed?: boolean,
     disabled = false,
   ) => (
-    <button
+    <IconButton
+      name={name}
+      variant="ghost"
       className={s.iconButton}
       aria-label={label}
-      aria-pressed={pressed}
+      active={pressed}
       disabled={disabled || (name === "heart" && syncSession.locked)}
       onClick={onClick}
-    >
-      <AppIcon name={name} />
-    </button>
+    />
   );
   const art = cover ? <img src={cover} alt="" /> : <AppIcon name="music" />;
   const progress =
@@ -176,13 +177,13 @@ export function AppPlayer({
               if (state.isMuted) audioEngine.toggleMute();
             }}
           />
-          <button
+          <IconButton
+            name="more"
+            variant="ghost"
             className={s.iconButton}
             aria-label="Действия с текущим треком"
             onClick={(event) => onActions(track.id, event.currentTarget)}
-          >
-            <AppIcon name="more" />
-          </button>
+          />
           {control("expand", "Развернуть плеер", () => setExpanded(true))}
         </div>
       </div>

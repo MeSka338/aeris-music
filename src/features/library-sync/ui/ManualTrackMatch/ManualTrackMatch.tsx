@@ -1,4 +1,6 @@
 import { useState } from "react";
+import { Button } from "@/shared/ui/Button";
+import { SelectField } from "@/shared/ui/SelectField";
 import type { SyncReviewState } from "../../model/useSyncReview";
 import s from "./ManualTrackMatch.module.scss";
 export function ManualTrackMatch({ review }: { review: SyncReviewState }) {
@@ -11,20 +13,21 @@ export function ManualTrackMatch({ review }: { review: SyncReviewState }) {
   const [audioSide, setAudioSide] = useState<"local" | "remote">("local");
   return (
     <>
-      <button className={s.text} onClick={() => setManual(!manual)}>
+      <Button variant="text" onClick={() => setManual(!manual)}>
         Сопоставить треки вручную
-      </button>
+      </Button>
       {manual && comparison && (
         <div className={s.form}>
-          <label>
-            На iPhone
+          <div className={s.searchField}>
+            <label htmlFor="local-track-search">На iPhone</label>
             <input
+              id="local-track-search"
               value={localSearch}
               onChange={(e) => setLocalSearch(e.target.value)}
               placeholder="Поиск по названию или исполнителю"
             />
-            <select
-              aria-label="Трек на iPhone"
+            <SelectField
+              label="Трек на iPhone"
               value={localId}
               onChange={(e) => setLocalId(e.target.value)}
             >
@@ -34,17 +37,18 @@ export function ManualTrackMatch({ review }: { review: SyncReviewState }) {
                   {t.title} — {t.artist}
                 </option>
               ))}
-            </select>
-          </label>
-          <label>
-            На компьютере
+            </SelectField>
+          </div>
+          <div className={s.searchField}>
+            <label htmlFor="remote-track-search">На компьютере</label>
             <input
+              id="remote-track-search"
               value={remoteSearch}
               onChange={(e) => setRemoteSearch(e.target.value)}
               placeholder="Поиск по названию или исполнителю"
             />
-            <select
-              aria-label="Трек на компьютере"
+            <SelectField
+              label="Трек на компьютере"
               value={remoteId}
               onChange={(e) => setRemoteId(e.target.value)}
             >
@@ -54,22 +58,19 @@ export function ManualTrackMatch({ review }: { review: SyncReviewState }) {
                   {t.title} — {t.artist}
                 </option>
               ))}
-            </select>
-          </label>
-          <label>
-            Аудиоверсия для обоих устройств
-            <select
-              value={audioSide}
-              onChange={(e) =>
-                setAudioSide(e.target.value as "local" | "remote")
-              }
-            >
-              <option value="local">С iPhone</option>
-              <option value="remote">С компьютера</option>
-            </select>
-          </label>
-          <button
-            className={s.secondary}
+            </SelectField>
+          </div>
+          <SelectField
+            label="Аудиоверсия для обоих устройств"
+            value={audioSide}
+            onChange={(e) => setAudioSide(e.target.value as "local" | "remote")}
+          >
+            <option value="local">С iPhone</option>
+            <option value="remote">С компьютера</option>
+          </SelectField>
+          <Button
+            size="large"
+            className={s.action}
             disabled={pending || !localId || !remoteId}
             onClick={() => {
               const l = comparison.local.tracks.find((t) => t.id === localId);
@@ -78,7 +79,7 @@ export function ManualTrackMatch({ review }: { review: SyncReviewState }) {
             }}
           >
             Подтвердить совпадение
-          </button>
+          </Button>
         </div>
       )}
     </>

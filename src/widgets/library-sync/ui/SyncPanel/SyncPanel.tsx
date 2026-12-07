@@ -1,7 +1,9 @@
 import { useEffect, useState } from "react";
 import { isTauri } from "@tauri-apps/api/core";
 import { Modal } from "@/shared/ui/Modal";
-import { AppIcon } from "@/shared/ui/AppIcon";
+import { Alert } from "@/shared/ui/Alert";
+import { Button } from "@/shared/ui/Button";
+import { ModalHeader } from "@/shared/ui/ModalHeader";
 import { useSyncSession, syncApi, type Peer } from "@/entities/sync-session";
 import {
   useQrScanner,
@@ -12,7 +14,6 @@ import {
 } from "@/features/library-sync";
 
 import { DevicesTab } from "@/features/manage-sync-devices";
-import { RecoveryTab } from "@/features/restore-track";
 import s from "./SyncPanel.module.scss";
 const labels: Record<string, string> = {
   idle: "Ваша музыка на двух устройствах",
@@ -32,7 +33,7 @@ const labels: Record<string, string> = {
 };
 export function SyncPanel({ onClose }: { onClose: () => void }) {
   const { session, error, pending, run, clearError } = useSyncSession();
-  const [tab, setTab] = useState<"sync" | "devices" | "recovery">("sync");
+  const [tab, setTab] = useState<"sync" | "devices">("sync");
   const [peers, setPeers] = useState<Peer[]>([]);
   const [notice, setNotice] = useState<string | null>(null);
   const { scanning, scanQr } = useQrScanner(setNotice);
@@ -85,21 +86,18 @@ export function SyncPanel({ onClose }: { onClose: () => void }) {
       labelledBy="sync-title"
       className={s.panel}
     >
-      <header className={s.header}>
-        <div>
-          <span className={s.eyebrow}>ВАША КОЛЛЕКЦИЯ</span>
-          <h1 id="sync-title">Синхронизация по Wi-Fi</h1>
-        </div>
-        <button
-          onClick={close}
-          disabled={applying || scanning}
-          aria-label="Закрыть синхронизацию"
-        >
-          <AppIcon name="close" />
-        </button>
-      </header>
+      <ModalHeader
+        className={s.header}
+        titleId="sync-title"
+        title="Синхронизация по Wi-Fi"
+        eyebrow="ВАША КОЛЛЕКЦИЯ"
+        headingLevel={1}
+        onClose={close}
+        closeDisabled={applying || scanning}
+        closeLabel="Закрыть синхронизацию"
+      />
       <nav className={s.tabs} aria-label="Управление синхронизацией">
-        {(["sync", "devices", "recovery"] as const).map((id, i) => (
+        {(["sync", "devices"] as const).map((id, i) => (
           <button
             key={id}
             aria-current={tab === id ? "page" : undefined}
@@ -108,23 +106,21 @@ export function SyncPanel({ onClose }: { onClose: () => void }) {
               setNotice(null);
             }}
           >
-            {["Синхронизация", "Устройства", "Восстановление"][i]}
+            {["Синхронизация", "Устройства"][i]}
           </button>
         ))}
       </nav>
       {(error || notice) && (
-        <div className={s.error} role="alert">
+        <Alert
+          variant={error ? "error" : "info"}
+          className={s.error}
+          onDismiss={() => {
+            clearError();
+            setNotice(null);
+          }}
+        >
           {error || notice}
-          <button
-            onClick={() => {
-              clearError();
-              setNotice(null);
-            }}
-            aria-label="Скрыть сообщение"
-          >
-            <AppIcon name="close" />
-          </button>
-        </div>
+        </Alert>
       )}
       {!isTauri() && (
         <p className={s.hint}>
@@ -175,8 +171,8 @@ export function SyncPanel({ onClose }: { onClose: () => void }) {
                 Подготовьте соединение на компьютере, затем продолжите передачу
                 на iPhone. Уже полученные блоки будут использованы повторно.
               </p>
-              <button
-                className={s.primary}
+              <Button
+                variant="primary"
                 disabled={pending}
                 onClick={() =>
                   void run(async () => {
@@ -186,23 +182,22 @@ export function SyncPanel({ onClose }: { onClose: () => void }) {
                 }
               >
                 {isHost ? "Подготовить соединение" : "Продолжить"}
-              </button>
+              </Button>
             </div>
           )}
           {session.stage === "interrupted" && !isHost && (
-            <button
-              className={s.text}
+            <Button
+              variant="text"
               disabled={pending}
               onClick={() => void refresh()}
             >
               Начать сравнение заново
-            </button>
+            </Button>
           )}
           {!["idle", "cancelled", "completed", "error"].includes(
             session.stage,
           ) && (
             <button
-              className={s.text}
               disabled={pending || applying}
               onClick={() => void run(() => syncApi.cancel())}
             >
@@ -212,7 +207,6 @@ export function SyncPanel({ onClose }: { onClose: () => void }) {
         </>
       )}
       {tab === "devices" && <DevicesTab active={active} />}
-      {tab === "recovery" && <RecoveryTab />}
     </Modal>
   );
 }

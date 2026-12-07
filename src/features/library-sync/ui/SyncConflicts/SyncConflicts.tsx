@@ -2,6 +2,7 @@ import type { Conflict, Plan } from "@/entities/sync-session";
 import type { SyncReviewState } from "../../model/useSyncReview";
 import { CoverPreview } from "../CoverPreview";
 import { formatBytes } from "@/shared/lib/format";
+import { Button } from "@/shared/ui/Button";
 import s from "./SyncConflicts.module.scss";
 function describe(value: unknown, conflict: Conflict): string {
   if (value === null) return conflict.deletion ? "Удалить" : "Не указано";
@@ -31,8 +32,8 @@ export function SyncConflicts({
           <div className={s.sectionHeading}>
             <h3>Требуют решения · {plan.conflicts.length}</h3>
             <div>
-              <button
-                className={s.text}
+              <Button
+                variant="text"
                 disabled={pending}
                 onClick={() =>
                   void decide({
@@ -50,9 +51,9 @@ export function SyncConflicts({
                 }
               >
                 Все с iPhone
-              </button>
-              <button
-                className={s.text}
+              </Button>
+              <Button
+                variant="text"
                 disabled={pending}
                 onClick={() =>
                   void decide({
@@ -70,7 +71,7 @@ export function SyncConflicts({
                 }
               >
                 Все с компьютера
-              </button>
+              </Button>
             </div>
           </div>
           {plan.conflicts.map((c) => (
@@ -129,9 +130,9 @@ export function SyncConflicts({
                       aria-label={`Своё значение: ${c.field}, ${c.title}`}
                       placeholder="Своё значение"
                     />
-                    <button className={s.text} disabled={pending}>
+                    <Button type="submit" variant="text" disabled={pending}>
                       Применить
-                    </button>
+                    </Button>
                   </form>
                 )}
             </article>

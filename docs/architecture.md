@@ -6,14 +6,13 @@ The frontend follows the layer, slice, segment and public API rules in [Feature-
 
 - `app`: application bootstrap, providers and global styles.
 - `pages/music`: the music page and its page-specific navigation, collection state and action sheets. It composes widgets and features.
-- `widgets/library-sync`: the sync button and the panel that composes connection/review, devices and recovery.
+- `widgets/library-sync`: the sync button and the panel that composes connection/review and devices.
 - `widgets/music-library`, `widgets/music-downloader`, `widgets/music-player`, `widgets/app-sidebar`: independent application blocks.
 - `features/library-sync`: connection, pairing, comparison, conflict resolution and transfer progress.
 - `features/manage-sync-devices`: inspecting and forgetting paired devices.
-- `features/restore-track`: inspecting recovery records and restoring a track.
 - `features/select-tracks`, `features/seek-track`, `features/edit-track`, `features/music-import`: individual user actions.
 - `entities/sync-session`: session DTOs, native sync API, context and provider shared by the sync features.
-- `entities/track`: track DTOs, library/download/recovery APIs, covers, library state and playback state. Playback depends on the track domain and therefore lives here rather than in Shared.
+- `entities/track`: track DTOs, library/download APIs, covers, library state and playback state. Playback depends on the track domain and therefore lives here rather than in Shared.
 - `shared/ui`: reusable UI without application-domain dependencies.
 - `shared/lib`: independent libraries for files, formatting and generic hooks.
 

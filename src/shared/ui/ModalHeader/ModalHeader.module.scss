@@ -27,6 +27,12 @@
   min-width: 0;
   overflow-wrap: anywhere;
 }
+.eyebrow {
+  display: block;
+  color: var(--color-muted);
+  font-size: 9px;
+  letter-spacing: 1.6px;
+}
 @media (max-height: 500px) {
   .header {
     margin-bottom: 8px;

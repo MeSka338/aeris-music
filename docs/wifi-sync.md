@@ -18,21 +18,21 @@ Pause, loss of Wi-Fi, native iOS suspension and app exit leave a journal and rec
 
 SQLite `library.sqlite3` is the authoritative library after upgrade. `library.json` is imported once, preserving existing IDs, all edited metadata and audio paths. `library.before-sync-migration.json` preserves the old bytes. The browser's `aero.mobile.collections.v1` value is imported through `initialize_collections` once, with its backup retained in SQLite and the original localStorage value left in place. Subsequent collection reads/writes go through native commands; browser preview retains its localStorage fallback.
 
-The SQLite database stores a transactional library snapshot, schema version, device identity, per-peer baselines, sync journal, asset index and recovery records. All writers use the same repository gate and native sync lock. Existing track IPC DTOs are preserved. Secret tokens and TLS private keys are stored in Apple Keychain; certificates and endpoint metadata are public pairing records.
+The SQLite database stores a transactional library snapshot, schema version, device identity, per-peer baselines, sync journal and asset index. All writers use the same repository gate and native sync lock. Existing track IPC DTOs are preserved. Secret tokens and TLS private keys are stored in Apple Keychain; certificates and endpoint metadata are public pairing records.
 
-Audio and cover files are immutable after import. A replacement gets a new path; old paths remain available for recovery. Deleted/replaced entries appear under **Recovery**. Restoring a replacement archives the current version first. Recovery has no automatic purge in v1. Temporary interrupted blocks reside in `sync-staging/<session-id>`; they are not published as library tracks.
+Audio and cover files are immutable after import. A replacement gets a new path. Temporary interrupted blocks reside in `sync-staging/<session-id>`; they are not published as library tracks. Existing databases may retain historical `recovery` rows from older versions; the app neither reads nor deletes them.
 
 Do not edit `library.json` to change the live library after migration. Use the app/native commands. Downgrading is not automatic: the preserved JSON is the pre-upgrade snapshot and does not contain subsequent SQLite edits. Unknown future database schema versions are rejected instead of overwritten.
 
 ## Implementation
 
-- `repository`: serialized native access, SQLite transactions, migration, collection IPC and recovery.
+- `repository`: serialized native access, SQLite transactions, migration and collection IPC.
 - `sync/model` and `sync/merge`: clock-independent three-way merge and decision validation.
 - `sync/storage`: SHA-256 asset indexing, path/symlink containment, disk preflight, durable 4 MiB blocks, checksum verification, idempotent apply and transactional confirmation.
 - `sync/discovery`: Apple's system DNS-SD/Bonjour API (no raw multicast implementation).
 - `sync/transport`: temporary HTTPS endpoint, pinned self-signed TLS certificate, one-time QR bootstrap, Keychain peer authentication, authenticated manifest/block operations and session coordinator.
 - `entities/sync-session`: shared session provider, IPC adapter and sync DTOs.
-- `features/library-sync`, `features/manage-sync-devices` and `features/restore-track`: independent sync, device and recovery actions; `widgets/library-sync` composes their UI. See [frontend architecture](architecture.md).
+- `features/library-sync` and `features/manage-sync-devices`: independent sync and device actions; `widgets/library-sync` composes their UI. See [frontend architecture](architecture.md).
 
 The `sync/transport.rs` facade exposes the existing IPC-facing API; its modules separate server lifecycle, RPC handling, pairing/client connections, transfer coordination and cover previews. The coordinator names the prepare, copy, apply and confirm stages explicitly. `sync/storage` separates snapshots/validation, asset indexing, resumable blocks and transactional commits. `sync/merge` separates identity reconciliation, track fields and collections. UI sections and model hooks belong to their feature slices; the `SyncPanel` shell lives in `widgets/library-sync`. Each component has its own directory, CSS module and public entry. The QR countdown only updates the pairing view.
 
@@ -42,7 +42,7 @@ Protocol v1 is a single authenticated JSON RPC endpoint over HTTPS. Binary block
 
 A transfer locks revisions, stages/checks all missing assets, commits the computer, commits the phone, then confirms. It does not claim distributed atomicity across a network outage: an applied-but-unconfirmed journal remains recoverable and repeat requests are idempotent. Baselines, confirmation markers, journal removal and unlocking commit transactionally. A peer can be forgotten only after its pending session is resolved.
 
-IPC: `sync_get_state`, `sync_get_peers`, `sync_prepare`, `sync_connect`, `sync_get_comparison`, `sync_decide`, `sync_preview_cover`, `sync_start`, `sync_pause`, `sync_resume`, `sync_cancel`, `sync_forget`; `initialize_collections`, `get_collections`, `save_collections`, `get_recovery`, `restore_track`. `sync-state` events carry a session ID and monotonic sequence. `library-changed` refreshes collection views and player metadata. Current state is queryable independently of event delivery.
+IPC: `sync_get_state`, `sync_get_peers`, `sync_prepare`, `sync_connect`, `sync_get_comparison`, `sync_decide`, `sync_preview_cover`, `sync_start`, `sync_pause`, `sync_resume`, `sync_cancel`, `sync_forget`; `initialize_collections`, `get_collections`, `save_collections`. `sync-state` events carry a session ID and monotonic sequence. `library-changed` refreshes collection views and player metadata. Current state is queryable independently of event delivery.
 
 ## Verification
 
@@ -65,6 +65,6 @@ pnpm dev --host 127.0.0.1 --port 1422
 AERO_TEST_URL=http://127.0.0.1:1422 node tests/sync-ui.check.cjs
 ```
 
-The UI check uses mocked Tauri IPC and covers host QR, review, conflicts, progress, interruption, resume, confirmation, devices/recovery and widths 320–1440. It does not prove camera or local-network permissions work on a physical iPhone.
+The UI check uses mocked Tauri IPC and covers host QR, review, conflicts, progress, interruption, resume, confirmation, devices and widths 320–1440. It does not prove camera or local-network permissions work on a physical iPhone.
 
-Before shipping, run the real Mac/iPhone acceptance pass: pair by camera, copy different tracks in both directions, resolve edited titles, remove/restore a track, interrupt Wi-Fi and background the phone, resume, verify a second sync transfers nothing, and check Keychain persistence after both apps restart. Keep the pre-upgrade backup until that pass completes.
+Before shipping, run the real Mac/iPhone acceptance pass: pair by camera, copy different tracks in both directions, resolve edited titles and deletions, interrupt Wi-Fi and background the phone, resume, verify a second sync transfers nothing, and check Keychain persistence after both apps restart. Keep the pre-upgrade backup until that pass completes.
