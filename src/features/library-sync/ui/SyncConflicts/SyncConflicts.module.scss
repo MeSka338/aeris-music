@@ -1,0 +1,90 @@
+.text {
+  min-height: 44px;
+  background: none;
+  border: 0;
+  color: var(--color-accent) !important;
+  padding: 8px;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.sectionHeading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.conflict {
+  padding: 18px;
+  border: 1px solid var(--color-line);
+  border-radius: 8px;
+  margin: 14px 0;
+}
+
+.conflict h4 {
+  font-size: 15px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.conflict p {
+  font-size: 12px;
+  color: var(--color-muted);
+  margin: 8px 0 14px;
+  line-height: 1.5;
+}
+
+.versions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.versions button {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  align-items: flex-start;
+  padding: 14px;
+  border: 1px solid var(--color-line);
+  border-radius: 6px;
+  text-align: left;
+  background: var(--color-bg);
+  color: var(--color-text);
+  font-size: 13px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.versions button small {
+  font-size: 10px;
+  letter-spacing: 0.5px;
+  color: var(--color-muted);
+}
+
+.versions button:hover {
+  border-color: var(--color-accent);
+}
+
+.custom {
+  display: flex;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.custom input {
+  flex: 1;
+  min-width: 0;
+}
+
+@media (max-width: 760px) {
+  .versions {
+    grid-template-columns: 1fr;
+  }
+
+  .sectionHeading > div {
+    display: flex;
+  }
+}

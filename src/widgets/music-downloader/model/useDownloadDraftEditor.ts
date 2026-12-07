@@ -1,6 +1,6 @@
 import { useState } from "react";
-import type { UpdateTrackMetadata } from "@/entities/track/model/types";
-import { readImageAsDataUrl } from "@/shared/lib/files/readImage";
+import type { UpdateTrackMetadata } from "@/entities/track";
+import { readImageAsDataUrl } from "@/shared/lib/files";
 import type { DownloadDraft } from "./types";
 export function useDownloadDraftEditor(
   items: DownloadDraft[],

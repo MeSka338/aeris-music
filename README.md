@@ -8,6 +8,8 @@ This template should help get you started developing with Tauri, React and Types
 
 # aeris-music
 
+Frontend layers, public APIs and component directories are documented in [architecture](docs/architecture.md). Run `pnpm test:architecture` to check the boundaries.
+
 ## YouTube downloads
 
 The downloader package and Deno runtime are installed in `.tools` and are intentionally kept out of Git. To set them up in a fresh checkout, use Python 3 and install Deno 2.3 or newer for your platform:

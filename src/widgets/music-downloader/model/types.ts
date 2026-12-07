@@ -2,7 +2,7 @@ import type {
   DownloadItem,
   DownloadDestination,
   CookiesBrowser,
-} from "@/entities/track/api/downloader";
+} from "@/entities/track";
 export type DownloadDraft = DownloadItem & {
   customCoverPath?: string;
   customCoverUrl?: string;

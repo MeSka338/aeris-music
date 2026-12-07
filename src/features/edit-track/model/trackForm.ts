@@ -1,4 +1,4 @@
-import type { Track, UpdateTrackMetadata } from "@/entities/track/model/types";
+import type { Track, UpdateTrackMetadata } from "@/entities/track";
 export type EditTrackValues = {
   title: string;
   artist: string;

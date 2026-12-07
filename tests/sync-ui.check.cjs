@@ -25,6 +25,7 @@ async function mock(context, role) {
         cover: null,
       };
       const comparison = {
+        peerId: "known",
         decisions: { fields: {}, matches: [] },
         local: {
           deviceId: "phone",
@@ -106,7 +107,10 @@ async function mock(context, role) {
           }
           if (cmd === "sync_get_state") return structuredClone(state);
           if (cmd === "sync_get_peers")
-            return [{ id: "known", name: role === "host" ? "iPhone" : "Mac" }];
+            return [
+              { id: "other", name: "Другой компьютер" },
+              { id: "known", name: role === "host" ? "iPhone" : "Mac" },
+            ];
           if (cmd === "sync_get_comparison") return structuredClone(comparison);
           if (cmd === "get_recovery") return [];
           if (cmd === "sync_prepare")
@@ -118,7 +122,8 @@ async function mock(context, role) {
                 '<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200"><rect width="200" height="200" fill="white"/><path d="M10 10h60v60H10zM130 10h60v60h-60zM10 130h60v60H10zM90 90h70v30H90zM100 140h70v40h-70z" fill="black"/></svg>',
               expiresAt: Math.floor(Date.now() / 1000) + 120,
             });
-          if (cmd === "sync_connect")
+          if (cmd === "sync_connect") {
+            window.__syncMock.lastConnectPeerId = args.peerId;
             return set({
               sessionId: "client-session",
               stage: "review",
@@ -144,6 +149,7 @@ async function mock(context, role) {
                 removed: 0,
               },
             });
+          }
           if (cmd === "sync_decide") {
             comparison.decisions = args.decisions;
             const plan = { ...state.plan, conflicts: [] };
@@ -287,6 +293,20 @@ async function mock(context, role) {
       locked: true,
     }),
   );
+  await panel
+    .getByRole("button", { name: "Начать сравнение заново", exact: true })
+    .click();
+  await panel
+    .getByRole("heading", { name: "Проверьте изменения", exact: true })
+    .waitFor();
+  assert.equal(
+    await phone.evaluate(() => window.__syncMock.lastConnectPeerId),
+    "known",
+    "recomparison must reconnect to the current peer, not the first saved device",
+  );
+  await phone.evaluate(() =>
+    window.__syncMock.set({ stage: "interrupted", locked: true }),
+  );
   await panel.getByRole("button", { name: "Продолжить", exact: true }).click();
   await panel
     .getByRole("heading", { name: "Передаём музыку", exact: true })
@@ -311,6 +331,7 @@ async function mock(context, role) {
   await panel.getByRole("button", { name: "Устройства", exact: true }).click();
   await panel
     .getByRole("button", { name: "Забыть устройство", exact: true })
+    .first()
     .waitFor();
   await panel
     .getByRole("button", { name: "Восстановление", exact: true })
@@ -322,7 +343,7 @@ async function mock(context, role) {
   await mobile.close();
   await browser.close();
   console.log(
-    "PASS: host QR, persisted session UI, client preview/conflict decision, transfer/interruption/resume/commit states, device and recovery states, responsive 320–1440, no runtime errors",
+    "PASS: host QR, persisted session UI, client preview/conflict decision, transfer/interruption/resume/commit states, current-peer reconnection, device and recovery states, responsive 320–1440, no runtime errors",
   );
 })().catch((error) => {
   console.error(error);

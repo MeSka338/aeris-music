@@ -1,8 +1,6 @@
 import type { IconName } from "@/shared/ui/Icon";
-import { togglePlayback } from "@/shared/lib/audio/togglePlayback";
+import { togglePlayback, type AudioState, audioEngine } from "@/entities/track";
 import type { ChangeEvent } from "react";
-import type { AudioState } from "@/shared/lib/audio/AudioEngine";
-import { audioEngine } from "@/shared/lib/audio/audioEngineInstance";
 
 export const useMusicPlayerControls = (audioState: AudioState) => {
   const handlePlayPause = async () => {

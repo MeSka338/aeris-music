@@ -1,7 +1,6 @@
-import type { Track } from "@/entities/track/model/types";
-import { TrackListItem } from "@/entities/track/ui/TrackListItem";
-import { TrackListHeader } from "@/entities/track/ui/TrackListHeader";
-import { formatTime } from "@/shared/utils/formatTime";
+import { type Track, TrackListItem, TrackListHeader } from "@/entities/track";
+
+import { formatTime } from "@/shared/lib/format";
 import s from "./LibraryTrackList.module.scss";
 type Props = {
   tracks: Track[];

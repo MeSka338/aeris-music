@@ -1,0 +1,506 @@
+.iconButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 50%;
+  color: var(--color-muted) !important;
+  background: transparent;
+}
+
+.iconButton[aria-pressed="true"] {
+  color: var(--color-accent) !important;
+}
+
+.miniCover {
+  width: 46px;
+  height: 46px;
+  border-radius: 5px;
+  background: var(--color-raised);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  position: relative;
+  flex-shrink: 0;
+  color: var(--color-muted);
+}
+
+.miniCover img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.miniCover > span {
+  font-size: 0;
+}
+
+.miniCover > span::before {
+  content: "♪";
+  font-size: 24px;
+}
+
+.trackText {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.trackText strong,
+.trackText small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.trackText strong {
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.trackText small {
+  color: var(--color-muted);
+  font-size: 11px;
+  font-weight: 400;
+}
+
+.error {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  border-radius: 6px;
+  background: rgba(232, 164, 160, 0.0784313725);
+  color: #e8a4a0;
+  font-size: 12px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.error button {
+  flex-shrink: 0;
+  margin-left: auto;
+  width: 36px;
+  height: 36px;
+  background: none;
+  border: 0;
+}
+
+.miniPlayer {
+  display: flex;
+  align-items: center;
+  position: relative;
+  margin: 0 12px 8px;
+  padding: 9px 5px 12px 9px;
+  border: 1px solid var(--color-line);
+  background: var(--color-panel);
+  border-radius: 9px;
+}
+
+.miniPlayer .iconButton {
+  color: var(--color-text) !important;
+}
+
+.miniInfo {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  align-items: center;
+  gap: 10px;
+  padding: 0;
+  background: none;
+  border: 0;
+  text-align: left;
+}
+
+.miniCover {
+  width: 40px;
+  height: 40px;
+}
+
+.miniProgress {
+  position: absolute;
+  bottom: 0;
+  left: 10px;
+  right: 10px;
+  height: 2px;
+  overflow: hidden;
+  background: var(--color-line);
+}
+
+.miniProgress span {
+  display: block;
+  height: 100%;
+  background: var(--color-accent);
+}
+
+.playerDialog {
+  box-sizing: border-box;
+  position: fixed;
+  max-width: none;
+  max-height: 100dvh;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  color: var(--color-text);
+  background: var(--color-panel);
+  width: 100%;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.playerDialog {
+  inset: 0;
+  height: 100dvh;
+  background: var(--color-bg);
+  padding-top: env(safe-area-inset-top);
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+.playerContent {
+  display: flex;
+  flex-direction: column;
+  gap: 26px;
+  max-width: 460px;
+  margin: 0 auto;
+  padding-top: 8px;
+}
+
+.playerArtwork {
+  width: min(100%, 42dvh);
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+  align-self: center;
+  background: var(--color-raised);
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.playerArtwork img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.playerArtwork svg {
+  width: 90px;
+  height: 90px;
+  color: var(--color-accent);
+}
+
+.playerTitle {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+
+.playerTitle > div {
+  min-width: 0;
+}
+
+.playerTitle h1 {
+  font-size: 25px;
+  line-height: 1.3;
+  letter-spacing: -0.6px;
+  overflow-wrap: anywhere;
+  font-weight: 500;
+  margin: 0 0 8px;
+}
+
+.playerTitle p {
+  font-size: 14px;
+  margin: 0;
+  color: var(--color-muted);
+}
+
+.playerTitle small {
+  display: block;
+  margin-top: 7px;
+  color: var(--color-muted);
+  font-size: 12px;
+}
+
+.seek {
+  min-width: 0;
+}
+
+.transport {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 4px;
+}
+
+.transport .iconButton {
+  color: var(--color-text) !important;
+}
+
+.transport .iconButton[aria-pressed="true"] {
+  color: var(--color-accent) !important;
+}
+
+.playButton {
+  display: grid;
+  place-items: center;
+  width: 68px;
+  height: 68px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--color-accent);
+  color: #201b14 !important;
+}
+
+.playButton svg {
+  width: 28px;
+  height: 28px;
+}
+
+.volume {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  color: var(--color-muted);
+}
+
+.volume input {
+  width: 65%;
+}
+
+.volume svg {
+  width: 18px;
+}
+
+.playerFooter {
+  display: flex;
+  justify-content: space-between;
+  padding-top: 10px;
+  border-top: 1px solid var(--color-line);
+}
+
+.playerFooter button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 0 8px;
+  border: 0;
+  background: none;
+  color: var(--color-muted);
+  font-size: 12px;
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.desktopPlayer,
+.desktopIdle {
+  display: none;
+}
+
+.playerFooter {
+  justify-content: flex-end;
+}
+
+@media (min-width: 761px) {
+  .trackText strong {
+    font-size: 13px;
+  }
+
+  .trackText small {
+    font-size: 11px;
+  }
+
+  .miniPlayer {
+    display: none;
+  }
+
+  .desktopIdle {
+    height: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 16px;
+    color: var(--color-muted);
+    font-size: 13px;
+  }
+
+  .desktopIdle > svg {
+    width: 28px;
+    height: 28px;
+    color: var(--color-accent);
+  }
+
+  .desktopIdle small {
+    display: block;
+    margin-top: 7px;
+    font-size: 11px;
+  }
+
+  .desktopPlayer {
+    display: grid;
+    grid-template-columns: minmax(160px, 1fr) minmax(240px, 1.35fr) minmax(
+        160px,
+        1fr
+      );
+    align-items: center;
+    gap: 28px;
+    padding: 12px 22px;
+    height: 100%;
+  }
+
+  .desktopTrack {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+  }
+
+  .desktopTrack .miniCover {
+    width: 52px;
+    height: 52px;
+  }
+
+  .desktopPlayback {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .desktopPlayback .transport {
+    justify-content: center;
+    gap: 12px;
+  }
+
+  .desktopPlayback .transport .iconButton {
+    width: 32px;
+    height: 32px;
+  }
+
+  .desktopPlayback .transport .iconButton svg {
+    width: 18px;
+    height: 18px;
+  }
+
+  .desktopPlayback .transport .playButton {
+    width: 38px;
+    height: 38px;
+  }
+
+  .desktopPlayback .transport .playButton svg {
+    width: 20px;
+    height: 20px;
+  }
+
+  .desktopSeek {
+    min-width: 0;
+  }
+
+  .desktopPlayerActions {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 4px;
+    min-width: 0;
+  }
+
+  .desktopPlayerActions > input {
+    width: min(100%, 90px);
+    min-width: 28px;
+  }
+
+  .desktopPlayerActions .iconButton {
+    width: 36px;
+    height: 36px;
+  }
+
+  .desktopPlayerActions .iconButton svg {
+    width: 18px;
+    height: 18px;
+  }
+
+  .playerDialog {
+    inset: 0;
+    margin: auto;
+    width: min(880px, 100vw - 80px);
+    height: fit-content;
+    max-height: calc(100dvh - 64px);
+    border: 1px solid var(--color-line);
+    border-radius: 14px;
+    padding: 14px;
+  }
+
+  .playerDialog .playerContent {
+    display: grid;
+    grid-template-columns: minmax(200px, 1fr) minmax(240px, 1fr);
+    gap: 22px 40px;
+    max-width: none;
+    align-items: center;
+  }
+
+  .playerDialog .playerArtwork {
+    grid-row: 1/6;
+    width: 100%;
+  }
+
+  .playerDialog .playerTitle {
+    grid-column: 2;
+    align-self: end;
+  }
+
+  .playerDialog .playerTitle h1 {
+    font-size: 25px;
+  }
+
+  .playerDialog .seek,
+  .playerDialog .transport,
+  .playerDialog .volume,
+  .playerDialog .playerFooter,
+  .playerDialog .error {
+    grid-column: 2;
+  }
+
+  .playerDialog .transport {
+    gap: 4px;
+  }
+
+  .playerDialog .transport .playButton {
+    width: 58px;
+    height: 58px;
+  }
+
+  .playerDialog .volume {
+    margin-top: 0;
+  }
+
+  .playerDialog .playerFooter {
+    padding-top: 8px;
+  }
+}
+
+@media (min-width: 761px) and (max-width: 1050px) {
+  .desktopPlayer {
+    gap: 14px;
+    padding-inline: 16px;
+    grid-template-columns: minmax(150px, 1fr) minmax(220px, 1.3fr) minmax(
+        150px,
+        1fr
+      );
+  }
+}

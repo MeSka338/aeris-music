@@ -47,7 +47,9 @@ export function DownloadForm({
           <span className={s.available}>Доступно</span>
         </div>
         <div className={clsx(s.platformCard, s.platformActive)}>
-          <span className={s.soundcloudMark} aria-hidden="true">☁</span>
+          <span className={s.soundcloudMark} aria-hidden="true">
+            ☁
+          </span>
           <span>
             <strong>SoundCloud</strong>
             <small>Треки и плейлисты</small>
@@ -66,8 +68,8 @@ export function DownloadForm({
         required
       />
       <p className={s.hint}>
-        Вставьте ссылку на трек или плейлист YouTube или SoundCloud.
-        Платформа определится автоматически.
+        Вставьте ссылку на трек или плейлист YouTube или SoundCloud. Платформа
+        определится автоматически.
       </p>
 
       <CookiesBrowserSelect

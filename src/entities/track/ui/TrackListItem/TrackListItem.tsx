@@ -1,6 +1,6 @@
 import clsx from "clsx";
-import { TrackCover } from "@/entities/track/ui";
-import type { Track } from "@/entities/track/model/types";
+import { TrackCover } from "..";
+import type { Track } from "../../model/types";
 import { Icon } from "@/shared/ui/Icon";
 import { TrackActionsMenu } from "../TrackActionsMenu";
 

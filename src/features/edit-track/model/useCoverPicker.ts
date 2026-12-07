@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { open } from "@tauri-apps/plugin-dialog";
-import { readImageBlob } from "@/shared/lib/files/readImage";
+import { readImageBlob } from "@/shared/lib/files";
 export function useCoverPicker() {
   const [coverPath, setCoverPath] = useState<string | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);

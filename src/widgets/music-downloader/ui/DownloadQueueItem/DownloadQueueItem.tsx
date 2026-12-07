@@ -1,6 +1,6 @@
 import { Button } from "@/shared/ui/Button";
 import { ProgressBar } from "@/shared/ui/ProgressBar";
-import type { DownloadItem } from "@/entities/track/api/downloader";
+import type { DownloadItem } from "@/entities/track";
 import type { DownloadDraft } from "../../model/types";
 import s from "./DownloadQueueItem.module.scss";
 const statusLabels: Record<DownloadItem["status"], string> = {

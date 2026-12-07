@@ -65,7 +65,10 @@ function setup({ fixedVolume = false, navigator } = {}) {
   const exports = {};
   vm.runInNewContext(
     ts.transpileModule(
-      fs.readFileSync("src/shared/lib/audio/AudioEngine.ts", "utf8"),
+      fs.readFileSync(
+        "src/entities/track/model/playback/AudioEngine.ts",
+        "utf8",
+      ),
       {
         compilerOptions: { module: ts.ModuleKind.CommonJS },
       },

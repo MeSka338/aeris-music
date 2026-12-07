@@ -1,6 +1,6 @@
 import { convertFileSrc } from "@tauri-apps/api/core";
-import { EditTrackModal } from "@/features/edit-track";
-import type { SaveTrack } from "@/features/edit-track/model/useEditTrackForm";
+import { EditTrackModal, type SaveTrack } from "@/features/edit-track";
+
 import type { DownloadDraft } from "../../model/types";
 export function DownloadDraftEditor({
   item,

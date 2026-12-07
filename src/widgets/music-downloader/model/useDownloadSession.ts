@@ -4,7 +4,7 @@ import {
   discardYoutubeDownload,
   saveYoutubeTrack,
   listenYoutubeDownloadProgress,
-} from "@/entities/track/api/downloader";
+} from "@/entities/track";
 import { getDownloadStats } from "../lib/getDownloadStats";
 import type { DownloadDraft, DownloadSettings } from "./types";
 export function useDownloadSession(

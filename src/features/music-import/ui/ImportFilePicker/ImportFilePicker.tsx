@@ -2,7 +2,7 @@ import { ErrorMessage } from "@/shared/ui/ErrorMessage";
 import { ModalActions } from "@/shared/ui/ModalActions";
 import { Button } from "@/shared/ui/Button";
 import { DropZone } from "@/shared/ui/DropZone";
-import { useImportDropZone } from "@/shared/hooks/useImportDropZone";
+import { useImportDropZone } from "@/shared/lib/hooks";
 
 import s from "./ImportFilePicker.module.scss";
 

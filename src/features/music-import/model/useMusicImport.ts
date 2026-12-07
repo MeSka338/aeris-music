@@ -1,14 +1,16 @@
 import { useCallback, useRef, useState } from "react";
 import { open } from "@tauri-apps/plugin-dialog";
-import { importTrack } from "@/entities/track/api/library";
-import type { Track } from "@/entities/track/model/types";
+import { importTrack, type Track } from "@/entities/track";
+
 import type { ImportFile, ImportFileStatus } from "./types";
 import { getImportStats } from "../lib/getImportStats";
 
 const getFileName = (path: string) => {
   if (path.startsWith("file://")) {
     try {
-      return decodeURIComponent(new URL(path).pathname.split("/").pop() || path);
+      return decodeURIComponent(
+        new URL(path).pathname.split("/").pop() || path,
+      );
     } catch {
       // Keep the original name if the picker returns a malformed URL.
     }

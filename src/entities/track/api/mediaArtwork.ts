@@ -1,4 +1,4 @@
-import type { AudioTrack } from "@/shared/lib/audio/types";
+import type { AudioTrack } from "../model/playback/types";
 import { getCoverUrl } from "./library";
 
 /** Give iOS a small, self-contained image instead of an app-only asset URL. */

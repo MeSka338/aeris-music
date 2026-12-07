@@ -1,6 +1,6 @@
-import { invoke } from "@tauri-apps/api/core";
+import { invoke, convertFileSrc } from "@tauri-apps/api/core";
 import type { Track, UpdateTrackMetadata } from "../model/types";
-import { convertFileSrc } from "@tauri-apps/api/core";
+
 import { appLocalDataDir, join } from "@tauri-apps/api/path";
 
 export function getTracks(): Promise<Track[]> {

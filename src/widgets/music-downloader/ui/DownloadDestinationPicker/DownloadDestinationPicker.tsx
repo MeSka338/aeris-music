@@ -1,5 +1,5 @@
 import clsx from "clsx";
-import type { DownloadDestination } from "@/entities/track/api/downloader";
+import type { DownloadDestination } from "@/entities/track";
 import s from "./DownloadDestinationPicker.module.scss";
 const destinationOptions: {
   value: DownloadDestination;

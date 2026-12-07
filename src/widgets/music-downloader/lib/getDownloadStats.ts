@@ -1,4 +1,4 @@
-import type { DownloadItem } from "@/entities/track/api/downloader";
+import type { DownloadItem } from "@/entities/track";
 export function getDownloadStats(items: DownloadItem[]) {
   return items.reduce(
     (counts, item) => {

@@ -12,7 +12,7 @@ function setup(storage = new Map()) {
   let writesBlocked = false;
   const exports = {};
   const source = ts.transpileModule(
-    fs.readFileSync("src/widgets/music-app/useCollections.ts", "utf8"),
+    fs.readFileSync("src/pages/music/model/useCollections.ts", "utf8"),
     {
       compilerOptions: { module: ts.ModuleKind.CommonJS },
     },

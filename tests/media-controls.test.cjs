@@ -5,10 +5,15 @@ const vm = require("node:vm");
 const ts = require("typescript");
 
 function setup({ supported = true, unsupported = [], resolveArtwork } = {}) {
-  const handlers = new Map([["seekbackward", () => {}], ["seekforward", () => {}]]);
+  const handlers = new Map([
+    ["seekbackward", () => {}],
+    ["seekforward", () => {}],
+  ]);
   const window = new EventTarget();
   const session = {
-    setPositionState(state) { this.positionState = state; },
+    setPositionState(state) {
+      this.positionState = state;
+    },
     setActionHandler(action, handler) {
       if (unsupported.includes(action)) throw new Error("Unsupported action");
       handlers.set(action, handler);
@@ -22,22 +27,43 @@ function setup({ supported = true, unsupported = [], resolveArtwork } = {}) {
     muted = false;
     load() {}
     removeAttribute() {}
-    async play() { this.paused = false; this.dispatchEvent(new Event("play")); }
-    pause() { this.paused = true; this.dispatchEvent(new Event("pause")); }
+    async play() {
+      this.paused = false;
+      this.dispatchEvent(new Event("play"));
+    }
+    pause() {
+      this.paused = true;
+      this.dispatchEvent(new Event("pause"));
+    }
   }
   function load(file) {
     const exports = {};
-    vm.runInNewContext(ts.transpileModule(fs.readFileSync(file, "utf8"), {
-      compilerOptions: { module: ts.ModuleKind.CommonJS },
-    }).outputText, {
-      exports, Audio, Event, console, window,
-      navigator: supported ? { mediaSession: session } : {},
-      MediaMetadata: class { constructor(data) { Object.assign(this, data); } },
-    });
+    vm.runInNewContext(
+      ts.transpileModule(fs.readFileSync(file, "utf8"), {
+        compilerOptions: { module: ts.ModuleKind.CommonJS },
+      }).outputText,
+      {
+        exports,
+        Audio,
+        Event,
+        console,
+        window,
+        navigator: supported ? { mediaSession: session } : {},
+        MediaMetadata: class {
+          constructor(data) {
+            Object.assign(this, data);
+          }
+        },
+      },
+    );
     return exports;
   }
-  const { AudioEngine } = load("src/shared/lib/audio/AudioEngine.ts");
-  const { registerMediaControls } = load("src/shared/lib/audio/mediaControls.ts");
+  const { AudioEngine } = load(
+    "src/entities/track/model/playback/AudioEngine.ts",
+  );
+  const { registerMediaControls } = load(
+    "src/entities/track/model/playback/mediaControls.ts",
+  );
   const engine = new AudioEngine();
   const tracks = ["a", "b", "c"].map((id) => ({ id, title: id, src: id }));
   engine.setQueue(tracks, "b");
@@ -77,16 +103,28 @@ test("system next and previous commands switch the real playback queue", async (
 
 test("artwork follows the active track and ignores late covers after switching or cleanup", async () => {
   const pending = new Map();
-  const app = setup({ resolveArtwork: (track) => new Promise((resolve) => pending.set(track.id, resolve)) });
+  const app = setup({
+    resolveArtwork: (track) =>
+      new Promise((resolve) => pending.set(track.id, resolve)),
+  });
   await app.engine.playTrack("a");
   await app.engine.playTrack("b");
   pending.get("a")([{ src: "data:image/png;base64,old" }]);
   await flush();
   assert.equal(app.session.metadata.title, "b");
   assert.equal(app.session.metadata.artwork.length, 0);
-  pending.get("b")([{ src: "data:image/png;base64,current", sizes: "128x128", type: "image/png" }]);
+  pending.get("b")([
+    {
+      src: "data:image/png;base64,current",
+      sizes: "128x128",
+      type: "image/png",
+    },
+  ]);
   await flush();
-  assert.equal(app.session.metadata.artwork[0].src, "data:image/png;base64,current");
+  assert.equal(
+    app.session.metadata.artwork[0].src,
+    "data:image/png;base64,current",
+  );
   assert.equal(app.session.positionState.duration, 100);
   await app.engine.playTrack("c");
   app.cleanup();
@@ -96,7 +134,11 @@ test("artwork follows the active track and ignores late covers after switching o
 });
 
 test("cover failures keep metadata and track controls usable", async () => {
-  const app = setup({ resolveArtwork: async () => { throw new Error("Missing cover"); } });
+  const app = setup({
+    resolveArtwork: async () => {
+      throw new Error("Missing cover");
+    },
+  });
   await app.engine.playTrack("b");
   await flush();
   assert.equal(app.session.metadata.title, "b");

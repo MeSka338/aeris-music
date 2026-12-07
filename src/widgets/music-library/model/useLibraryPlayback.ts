@@ -1,7 +1,10 @@
-import type { Track } from "@/entities/track/model/types";
-import { getTrackUrl } from "@/entities/track/api/library";
-import { audioEngine } from "@/shared/lib/audio/audioEngineInstance";
-import { togglePlayback } from "@/shared/lib/audio/togglePlayback";
+import {
+  type Track,
+  getTrackUrl,
+  audioEngine,
+  togglePlayback,
+} from "@/entities/track";
+
 export function useLibraryPlayback(tracks: Track[]) {
   return async (track: Track) => {
     try {

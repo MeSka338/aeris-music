@@ -31,7 +31,12 @@ Do not edit `library.json` to change the live library after migration. Use the a
 - `sync/storage`: SHA-256 asset indexing, path/symlink containment, disk preflight, durable 4 MiB blocks, checksum verification, idempotent apply and transactional confirmation.
 - `sync/discovery`: Apple's system DNS-SD/Bonjour API (no raw multicast implementation).
 - `sync/transport`: temporary HTTPS endpoint, pinned self-signed TLS certificate, one-time QR bootstrap, Keychain peer authentication, authenticated manifest/block operations and session coordinator.
-- `features/library-sync`: shared session provider, IPC adapter and responsive sync/device/recovery UI. App icons live in shared UI so features do not import widgets.
+- `entities/sync-session`: shared session provider, IPC adapter and sync DTOs.
+- `features/library-sync`, `features/manage-sync-devices` and `features/restore-track`: independent sync, device and recovery actions; `widgets/library-sync` composes their UI. See [frontend architecture](architecture.md).
+
+The `sync/transport.rs` facade exposes the existing IPC-facing API; its modules separate server lifecycle, RPC handling, pairing/client connections, transfer coordination and cover previews. The coordinator names the prepare, copy, apply and confirm stages explicitly. `sync/storage` separates snapshots/validation, asset indexing, resumable blocks and transactional commits. `sync/merge` separates identity reconciliation, track fields and collections. UI sections and model hooks belong to their feature slices; the `SyncPanel` shell lives in `widgets/library-sync`. Each component has its own directory, CSS module and public entry. The QR countdown only updates the pairing view.
+
+The applied journal phase commits in the same SQLite transaction as the library and durable applied marker. Status and cancellation also consult that marker to recover journals left by older versions. Resuming verifies and publishes a complete staging file, or reindexes a file renamed before an interruption.
 
 Protocol v1 is a single authenticated JSON RPC endpoint over HTTPS. Binary blocks use base64 and are bounded at 4 MiB; request bodies are bounded at 16 MiB. Only hashes in the approved result can be transferred; remote clients cannot request filesystem paths. Cover previews are restricted to active cover hashes and ≤4 MiB. TLS validation is never disabled. Outbound connections are limited to local/private addresses, and system proxies are bypassed.
 

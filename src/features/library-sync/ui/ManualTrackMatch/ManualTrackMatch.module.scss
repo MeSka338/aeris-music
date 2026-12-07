@@ -1,0 +1,53 @@
+.secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 46px;
+  padding: 12px 18px;
+  border: 0;
+  border-radius: 7px;
+  line-height: 1.5;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.secondary {
+  background: var(--color-raised);
+  color: var(--color-text);
+}
+
+.text {
+  min-height: 44px;
+  background: none;
+  border: 0;
+  color: var(--color-accent) !important;
+  padding: 8px;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 16px 0;
+}
+
+.form label {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  font-size: 12px;
+  color: var(--color-muted);
+}
+
+.form select {
+  width: 100%;
+  min-width: 0;
+}
+
+@media (max-width: 760px) {
+  .secondary {
+    width: 100%;
+  }
+}

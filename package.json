@@ -8,7 +8,9 @@
     "build": "tsc && vite build",
     "preview": "vite preview",
     "test:downloads": "node --test tests/downloader.test.cjs",
-    "tauri": "tauri"
+    "tauri": "tauri",
+    "test": "node --test tests/*.test.cjs",
+    "test:architecture": "node --test tests/architecture.test.cjs"
   },
   "dependencies": {
     "@tauri-apps/api": "^2",

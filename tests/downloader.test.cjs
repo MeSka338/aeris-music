@@ -116,7 +116,7 @@ function setup({
     "src/widgets/music-downloader/model/useDownloadSession.ts",
     "useDownloadSession",
     {
-      "@/entities/track/api/downloader": {
+      "@/entities/track": {
         listenYoutubeDownloadProgress: async (callback) => {
           if (listenerError) throw new Error(listenerError);
           notify = callback;
@@ -291,7 +291,7 @@ test("editor draft save bypasses all library mutations", async () => {
           handleSubmit: (callback) => () => callback(values),
         }),
       },
-      "@/entities/track/api/library": {
+      "@/entities/track": {
         updateTrackMetadata: () => mutations.push("metadata"),
         updateTrackCover: () => mutations.push("cover"),
       },
@@ -313,7 +313,7 @@ test("editor draft save bypasses all library mutations", async () => {
 
 test("range selection preserves visible order, previous selections and mode reset", () => {
   const render = harness(
-    "src/widgets/music-library/model/useTrackSelection.ts",
+    "src/features/select-tracks/model/useTrackSelection.ts",
     "useTrackSelection",
   );
   const ids = ["1", "3", "5", "7", "9"];
@@ -339,15 +339,15 @@ test("range selection preserves visible order, previous selections and mode rese
 test("partial deletion keeps failed tracks and removes only successful IDs from playback", async () => {
   const removedFromQueue = [];
   const render = harness(
-    "src/widgets/music-library/model/useMusicLibrary.ts",
+    "src/entities/track/model/useMusicLibrary.ts",
     "useMusicLibrary",
     {
-      "@/entities/track/api/library": {
+      "../api/library": {
         deleteTrack: async (id) => {
           if (id === "2") throw new Error("Cannot delete");
         },
       },
-      "@/shared/lib/audio/audioEngineInstance": {
+      "./playback/audioEngineInstance": {
         audioEngine: { removeFromQueue: (id) => removedFromQueue.push(id) },
       },
     },
@@ -369,7 +369,7 @@ test("import statuses keep duplicates and errors independent from successful fil
     "src/features/music-import/model/useMusicImport.ts",
     "useMusicImport",
     {
-      "@/entities/track/api/library": {
+      "@/entities/track": {
         importTrack: async (path) => {
           if (path === "duplicate") throw new Error("Track already exists");
           if (path === "bad") throw new Error("Unsupported audio format");

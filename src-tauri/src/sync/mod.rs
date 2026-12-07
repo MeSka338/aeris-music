@@ -338,7 +338,9 @@ pub async fn sync_forget(
 pub fn sync_get_comparison(app: tauri::AppHandle) -> Result<serde_json::Value> {
     let r = Repository::open(&root(&app)?)?;
     let j = r.get::<Journal>("sync_journal")?.ok_or("Нет сравнения")?;
-    Ok(serde_json::json!({"decisions":j.decisions,"local":j.local,"remote":j.remote}))
+    Ok(
+        serde_json::json!({"peerId":j.peer.id,"decisions":j.decisions,"local":j.local,"remote":j.remote}),
+    )
 }
 #[tauri::command(async)]
 pub fn sync_pause(service: State<'_, SyncService>) -> Result<()> {

@@ -1,8 +1,9 @@
 import {
   updateTrackCover,
   updateTrackMetadata,
-} from "@/entities/track/api/library";
-import type { UpdateTrackMetadata } from "@/entities/track/model/types";
+  type UpdateTrackMetadata,
+} from "@/entities/track";
+
 export async function saveTrackChanges(
   id: string,
   metadata: UpdateTrackMetadata,

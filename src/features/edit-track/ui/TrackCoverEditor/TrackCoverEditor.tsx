@@ -1,5 +1,5 @@
-import type { Track } from "@/entities/track/model/types";
-import { TrackCover } from "@/entities/track/ui/TrackCover";
+import { type Track, TrackCover } from "@/entities/track";
+
 import { Button } from "@/shared/ui/Button";
 import s from "./TrackCoverEditor.module.scss";
 export function TrackCoverEditor({

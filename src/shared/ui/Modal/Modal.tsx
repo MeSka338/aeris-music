@@ -1,6 +1,6 @@
 import { useEffect, useRef, type ReactNode } from "react";
 import clsx from "clsx";
-import { useKeyDown } from "@/shared/hooks/useKeyDown";
+import { useKeyDown } from "@/shared/lib/hooks";
 import s from "./Modal.module.scss";
 
 type ModalProps = {

@@ -1,4 +1,4 @@
-import type { CookiesBrowser } from "@/entities/track/api/downloader";
+import type { CookiesBrowser } from "@/entities/track";
 import s from "./CookiesBrowserSelect.module.scss";
 export function CookiesBrowserSelect({
   value,

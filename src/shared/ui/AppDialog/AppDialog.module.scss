@@ -1,0 +1,123 @@
+.iconButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 50%;
+  color: var(--color-muted) !important;
+  background: transparent;
+}
+
+.iconButton[aria-pressed="true"] {
+  color: var(--color-accent) !important;
+}
+
+.sheet,
+.fullDialog {
+  box-sizing: border-box;
+  position: fixed;
+  max-width: none;
+  max-height: 100dvh;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  color: var(--color-text);
+  background: var(--color-panel);
+  width: 100%;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.sheet::backdrop,
+.fullDialog::backdrop {
+  background: rgba(0, 0, 0, 0.6666666667);
+}
+
+.sheet {
+  inset: auto 0 0;
+  border-radius: 18px 18px 0 0;
+  max-height: 86dvh;
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+.fullDialog {
+  inset: 0;
+  height: 100dvh;
+  background: var(--color-bg);
+  padding-top: env(safe-area-inset-top);
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+.dialogBody {
+  padding: 12px 22px 24px;
+}
+
+.dialogHeader {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+
+.dialogHeader h2 {
+  font-size: 15px;
+  font-weight: 500;
+  margin: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .sheet[open] {
+    animation: rise 0.2s ease-out;
+  }
+
+  @keyframes rise {
+    from {
+      transform: translateY(28px);
+      opacity: 0.4;
+    }
+    to {
+      transform: translateY(0);
+      opacity: 1;
+    }
+  }
+}
+
+@media (min-width: 761px) {
+  .sheet {
+    inset: 0;
+    margin: auto;
+    width: min(440px, 100vw - 48px);
+    max-height: 80dvh;
+    height: fit-content;
+    border: 1px solid var(--color-line);
+    border-radius: 12px;
+    padding: 6px;
+  }
+
+  .anchoredDialog::backdrop {
+    background: rgba(0, 0, 0, 0.1333333333);
+  }
+
+  .dialogBody {
+    padding: 12px 18px 22px;
+  }
+
+  .dialogHeader {
+    margin-bottom: 12px;
+  }
+
+  .fullDialog {
+    inset: 0;
+    margin: auto;
+    width: min(880px, 100vw - 80px);
+    height: fit-content;
+    max-height: calc(100dvh - 64px);
+    border: 1px solid var(--color-line);
+    border-radius: 14px;
+    padding: 14px;
+  }
+}

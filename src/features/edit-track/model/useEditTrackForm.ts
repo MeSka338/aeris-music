@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
-import type { Track, UpdateTrackMetadata } from "@/entities/track/model/types";
+import type { Track, UpdateTrackMetadata } from "@/entities/track";
 import {
   toEditTrackValues,
   toTrackMetadata,
