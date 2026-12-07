@@ -1,13 +1,15 @@
 import { useSyncSession } from "@/entities/sync-session";
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
   audioEngine,
   registerMediaControls,
   resolveMediaArtwork,
   useAudioState,
   useTrackCoverUrl,
+  preloadTrackCover,
 } from "@/entities/track";
 
+import { useSwipeGesture } from "@/shared/lib/hooks";
 import { SeekControl } from "@/features/seek-track";
 import { RangeSlider } from "@/shared/ui/RangeSlider";
 import { AppIcon, type AppIconName } from "@/shared/ui/AppIcon";
@@ -49,6 +51,60 @@ export function AppPlayer({
         onError(message);
       });
   };
+  const miniInfoRef = useRef<HTMLButtonElement>(null);
+  const artworkRef = useRef<HTMLDivElement>(null);
+  const titleRef = useRef<HTMLDivElement>(null);
+  const lastTrackId = useRef(track?.id);
+  const directionRef = useRef(-1);
+  const skip = (direction: number) => {
+    directionRef.current = direction;
+    run(() => (direction < 0 ? audioEngine.next() : audioEngine.previous()));
+  };
+  const swipe = useSwipeGesture({
+    axis: "x",
+    drag: true,
+    onSwipe: skip,
+  });
+  useLayoutEffect(() => {
+    if (
+      lastTrackId.current &&
+      track?.id !== lastTrackId.current &&
+      !matchMedia("(prefers-reduced-motion: reduce)").matches
+    ) {
+      for (const element of [
+        miniInfoRef.current,
+        artworkRef.current,
+        titleRef.current,
+      ]) {
+        if (!element) continue;
+        element.getAnimations().forEach((animation) => animation.cancel());
+        element.animate(
+          [
+            {
+              transform: `translateX(${-directionRef.current * 90}px)`,
+              opacity: 0,
+            },
+            { transform: "translateX(0)", opacity: 1 },
+          ],
+          { duration: 280, easing: "cubic-bezier(0.22, 1, 0.36, 1)" },
+        );
+      }
+    }
+    lastTrackId.current = track?.id;
+  }, [track?.id]);
+  const swipeStyle = {
+    transform: `translateX(${swipe.offset}px)`,
+    transition: swipe.offset
+      ? "none"
+      : "transform 320ms cubic-bezier(0.22, 1.4, 0.36, 1)",
+  };
+  useEffect(() => {
+    const queue = audioEngine.getQueue();
+    const index = queue.findIndex((item) => item.id === track?.id);
+    for (const neighbor of [queue[index - 1], queue[index + 1]]) {
+      if (neighbor) void preloadTrackCover(neighbor).catch(() => {});
+    }
+  }, [track?.id, track?.coverFileName, state.isShuffle]);
   if (!track)
     return (
       <div className={s.desktopIdle}>
@@ -118,7 +174,7 @@ export function AppPlayer({
             {control(
               "prev",
               "Предыдущий трек",
-              () => run(() => audioEngine.previous()),
+              () => skip(1),
               undefined,
               index <= 0,
             )}
@@ -133,7 +189,7 @@ export function AppPlayer({
             {control(
               "next",
               "Следующий трек",
-              () => run(() => audioEngine.next()),
+              () => skip(-1),
               undefined,
               index >= queueLength - 1,
             )}
@@ -187,8 +243,10 @@ export function AppPlayer({
           {control("expand", "Развернуть плеер", () => setExpanded(true))}
         </div>
       </div>
-      <div className={s.miniPlayer}>
+      <div className={s.miniPlayer} {...swipe.handlers}>
         <button
+          ref={miniInfoRef}
+          style={swipeStyle}
           className={s.miniInfo}
           onClick={() => setExpanded(true)}
           aria-label={`Открыть плеер: ${track.title}`}
@@ -207,7 +265,7 @@ export function AppPlayer({
         {control(
           "next",
           "Следующий трек",
-          () => run(() => audioEngine.next()),
+          () => skip(-1),
           undefined,
           index >= queueLength - 1,
         )}
@@ -220,16 +278,23 @@ export function AppPlayer({
           className={s.playerDialog}
           title="Сейчас играет"
           full
+          swipeToClose
           onClose={() => setExpanded(false)}
         >
-          <div className={s.playerContent}>
+          <div className={s.playerContent} {...swipe.handlers}>
             {playbackError && (
               <p className={s.error} role="alert">
                 {playbackError}
               </p>
             )}
-            <div className={s.playerArtwork}>{art}</div>
-            <div className={s.playerTitle}>
+            <div
+              ref={artworkRef}
+              style={swipeStyle}
+              className={s.playerArtwork}
+            >
+              {art}
+            </div>
+            <div ref={titleRef} style={swipeStyle} className={s.playerTitle}>
               <div>
                 <h1>{track.title}</h1>
                 <p>{track.artist || "Неизвестный исполнитель"}</p>
@@ -262,7 +327,7 @@ export function AppPlayer({
               {control(
                 "prev",
                 "Предыдущий трек",
-                () => run(() => audioEngine.previous()),
+                () => skip(1),
                 undefined,
                 index <= 0,
               )}
@@ -276,7 +341,7 @@ export function AppPlayer({
               {control(
                 "next",
                 "Следующий трек",
-                () => run(() => audioEngine.next()),
+                () => skip(-1),
                 undefined,
                 index >= queueLength - 1,
               )}

@@ -1,7 +1,7 @@
 import type { AudioTrack } from "../model/playback/types";
 import { getCoverUrl } from "./library";
 
-/** Give iOS a small, self-contained image instead of an app-only asset URL. */
+/** Use a self-contained, full-size image for the iOS lock screen. */
 export async function resolveMediaArtwork(
   track: AudioTrack,
 ): Promise<MediaImage[]> {
@@ -18,7 +18,8 @@ export async function resolveMediaArtwork(
       image.src = objectUrl;
     });
     const canvas = document.createElement("canvas");
-    canvas.width = canvas.height = 128;
+    const size = Math.min(1024, image.naturalWidth, image.naturalHeight);
+    canvas.width = canvas.height = size;
     const context = canvas.getContext("2d");
     if (!context) throw new Error("Не удалось подготовить обложку");
     const side = Math.min(image.naturalWidth, image.naturalHeight);
@@ -30,13 +31,13 @@ export async function resolveMediaArtwork(
       side,
       0,
       0,
-      128,
-      128,
+      size,
+      size,
     );
     return [
       {
         src: canvas.toDataURL("image/png"),
-        sizes: "128x128",
+        sizes: `${size}x${size}`,
         type: "image/png",
       },
     ];

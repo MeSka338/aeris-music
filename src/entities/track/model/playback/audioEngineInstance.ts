@@ -1,3 +1,5 @@
 import { AudioEngine } from "./AudioEngine";
 
-export const audioEngine = new AudioEngine();
+import { createNativeAudioBridge } from "./nativeAudio";
+
+export const audioEngine = new AudioEngine(createNativeAudioBridge());

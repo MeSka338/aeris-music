@@ -46,6 +46,7 @@ targets:
       properties:
         NSLocalNetworkUsageDescription: Синхронизация музыки между вашими устройствами по Wi-Fi только по вашему запросу.
         NSBonjourServices: ["_aero-sync._tcp"]
+        UIBackgroundModes: [audio]
         NSCameraUsageDescription: Сканирование QR-кода на компьютере для подключения устройств.
         LSRequiresIPhoneOS: true
         UILaunchStoryboardName: LaunchScreen
@@ -88,11 +89,12 @@ targets:
       - sdk: QuartzCore.framework
       - sdk: Security.framework
       - sdk: UIKit.framework
+      - sdk: AVFoundation.framework
+      - sdk: MediaPlayer.framework
       - sdk: WebKit.framework
     preBuildScripts:
       - script: |
-          . "$PROJECT_DIR/../../../scripts/xcode-env.sh"
-          pnpm tauri ios xcode-script -v --platform "${PLATFORM_DISPLAY_NAME:?}" --sdk-root "${SDKROOT:?}" --framework-search-paths "${FRAMEWORK_SEARCH_PATHS:?}" --header-search-paths "${HEADER_SEARCH_PATHS:?}" --gcc-preprocessor-definitions "${GCC_PREPROCESSOR_DEFINITIONS:-}" --configuration "${CONFIGURATION:?}" ${FORCE_COLOR} ${ARCHS:?}
+          sh "$PROJECT_DIR/../../../scripts/xcode-build.sh" -v --platform "${PLATFORM_DISPLAY_NAME:?}" --sdk-root "${SDKROOT:?}" --framework-search-paths "${FRAMEWORK_SEARCH_PATHS:?}" --header-search-paths "${HEADER_SEARCH_PATHS:?}" --gcc-preprocessor-definitions "${GCC_PREPROCESSOR_DEFINITIONS:-}" --configuration "${CONFIGURATION:?}" ${ARCHS:?}
         name: Build Rust Code
         basedOnDependencyAnalysis: false
         outputFiles:

@@ -21,7 +21,7 @@ const fixtures = Array.from({ length: 24 }, (_, i) => ({
   album: ["Hurry Up, We’re Dreaming", "xx", "Presence"][i % 3],
   duration: 230,
   fileName: `${i}.wav`,
-  coverFileName: null,
+  coverFileName: `cover-${i}.svg`,
   genre: null,
   hash: null,
 }));
@@ -64,8 +64,10 @@ const fixtures = Array.from({ length: 24 }, (_, i) => ({
           }
           return null;
         },
-        convertFileSrc: () =>
-          "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAgD4AAAB9AAACABAAZGF0YQAAAAA=",
+        convertFileSrc: (path) =>
+          path.includes("/covers/")
+            ? `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024"><rect width="1024" height="1024" fill="#174d46"/><circle cx="512" cy="512" r="300" fill="#6ee7cf"/></svg>')}`
+            : "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAgD4AAAB9AAACABAAZGF0YQAAAAA=",
       };
       // Use deterministic media events for UI interaction checks, without native file access.
       const paused = new WeakMap();
@@ -96,6 +98,7 @@ const fixtures = Array.from({ length: 24 }, (_, i) => ({
         this.dispatchEvent(new Event("loadedmetadata"));
       };
       HTMLMediaElement.prototype.play = async function () {
+        window.__audio = this;
         paused.set(this, false);
         this.dispatchEvent(new Event("play"));
       };
@@ -256,11 +259,155 @@ const fixtures = Array.from({ length: 24 }, (_, i) => ({
     Math.abs((await page.evaluate(() => window.__audio.volume)) - 0.65) < 0.04,
     "touch volume must change sound level",
   );
+
+  await page.waitForFunction(
+    () => navigator.mediaSession.metadata?.artwork?.[0]?.sizes === "1024x1024",
+  );
+  assert.equal(
+    await dialogArtworkCount(),
+    1,
+    "resolved artwork remains visible",
+  );
+  async function dialogArtworkCount() {
+    return page
+      .getByRole("dialog")
+      .locator('[class*="playerArtwork"] img')
+      .count();
+  }
+  async function swipeOn(locator, dx, dy) {
+    const rect = await locator.boundingBox();
+    const x = rect.x + rect.width / 2,
+      y = rect.y + rect.height / 2;
+    await cdp.send("Input.dispatchTouchEvent", {
+      type: "touchStart",
+      touchPoints: [{ x, y }],
+    });
+    for (let step = 1; step <= 8; step++) {
+      await cdp.send("Input.dispatchTouchEvent", {
+        type: "touchMove",
+        touchPoints: [{ x: x + (dx * step) / 8, y: y + (dy * step) / 8 }],
+      });
+    }
+    await cdp.send("Input.dispatchTouchEvent", {
+      type: "touchEnd",
+      touchPoints: [],
+    });
+  }
+  assert.equal(
+    await page
+      .getByRole("navigation", { name: "Главная навигация", exact: true })
+      .filter({ visible: true })
+      .count(),
+    0,
+    "single mobile tab is removed",
+  );
+  const dialog = page.getByRole("dialog");
+  const art = () => dialog.locator('[class*="playerArtwork"]');
+  await reset();
+  await swipeOn(
+    dialog.getByRole("slider", { name: "Позиция воспроизведения" }),
+    2,
+    -65,
+  );
+  assert.deepEqual(
+    await writes(),
+    [],
+    "vertical motion on seek must never commit",
+  );
+  await swipeOn(art(), -110, 0);
+  await dialog
+    .getByRole("heading", { name: "Sunset Lover", exact: true })
+    .waitFor();
+  await swipeOn(art(), 110, 0);
+  await dialog.getByRole("heading", { name: "Intro", exact: true }).waitFor();
+  await swipeOn(art(), 0, 48);
+  assert.equal(await dialog.count(), 1, "short vertical drag springs back");
+  await page.waitForTimeout(450);
+  await swipeOn(art(), 0, -120);
+  assert.equal(await dialog.count(), 1, "upward swipe must not dismiss");
+  await dialog.evaluate((element) => {
+    const filler = document.createElement("div");
+    filler.dataset.scrollFixture = "true";
+    filler.style.cssText = "height:600px;min-height:600px;flex-shrink:0";
+    element.firstElementChild.append(filler);
+  });
+  await swipeOn(art(), 0, -120);
+  await page.waitForFunction(
+    () => document.querySelector("dialog").scrollTop > 0,
+  );
+  await swipeOn(dialog.locator('[class*="playerTitle"]'), 0, 130);
+  assert.equal(
+    await dialog.count(),
+    1,
+    "downward gesture within scrolled content must scroll first",
+  );
+  await dialog.evaluate((element) => {
+    element.querySelector("[data-scroll-fixture]").remove();
+    element.scrollTop = 0;
+  });
+  await swipeOn(art(), 0, 125);
+  assert.equal(
+    await dialog.count(),
+    1,
+    "dismissal stays mounted during its exit animation",
+  );
+  await dialog.waitFor({ state: "hidden" });
+  const mini = page.locator('[class*="miniPlayer"]').filter({ visible: true });
+  await swipeOn(mini, -100, 0);
+  await page
+    .getByRole("button", { name: "Открыть плеер: Sunset Lover", exact: true })
+    .filter({ visible: true })
+    .waitFor();
+  assert.equal(
+    await dialog.count(),
+    0,
+    "swipe must not also open the mini player",
+  );
+  await swipeOn(mini, 100, 0);
+  await page
+    .getByRole("button", { name: "Открыть плеер: Intro", exact: true })
+    .filter({ visible: true })
+    .click();
+  await dialog
+    .getByRole("button", { name: "Следующий трек", exact: true })
+    .click();
+  await dialog
+    .getByRole("button", { name: "Следующий трек", exact: true })
+    .click();
+  await dialog
+    .getByRole("button", { name: "Следующий трек", exact: true })
+    .click();
+  for (const viewport of [
+    { width: 320, height: 568 },
+    { width: 375, height: 667 },
+    { width: 390, height: 844 },
+    { width: 667, height: 375 },
+  ]) {
+    await page.setViewportSize(viewport);
+    await page.waitForTimeout(100);
+    const bounds = await dialog.evaluate((element) => ({
+      height: element.clientHeight,
+      scroll: element.scrollHeight,
+    }));
+    assert.ok(
+      bounds.scroll <= bounds.height + 1,
+      `player must fit ${JSON.stringify(viewport)}: ${JSON.stringify(bounds)}`,
+    );
+    const volumeBounds = await dialog
+      .getByRole("slider", { name: "Громкость" })
+      .boundingBox();
+    assert.ok(
+      volumeBounds.y >= 0 &&
+        volumeBounds.y + volumeBounds.height <= viewport.height,
+      "volume is visible without scrolling",
+    );
+  }
+  await page.setViewportSize({ width: 390, height: 844 });
   if (process.env.AERO_TEST_SCREENSHOT)
     await page.screenshot({ path: process.env.AERO_TEST_SCREENSHOT });
   assert.deepEqual(errors, []);
   console.log(
-    "PASS: desktop/mobile preview, time updates during drag, single release commit, keyboard, touch release, cancellation, track switch, no runtime errors",
+    "PASS: desktop/mobile preview, time updates during drag, single release commit, keyboard, touch release, cancellation, track switch, vertical seek protection, track swipes, spring threshold, small-screen layout, no runtime errors",
   );
   await browser.close();
 })().catch((error) => {

@@ -19,7 +19,7 @@ export type { Track } from "./model/types";
 export type { UpdateTrackMetadata } from "./model/types";
 export { useAudioState } from "./model/useAudioState";
 export { useMusicLibrary } from "./model/useMusicLibrary";
-export { useTrackCoverUrl } from "./model/useTrackCoverUrl";
+export { preloadTrackCover, useTrackCoverUrl } from "./model/useTrackCoverUrl";
 export { TrackCover } from "./ui/TrackCover";
 export { TrackListHeader } from "./ui/TrackListHeader";
 export { TrackListItem } from "./ui/TrackListItem";

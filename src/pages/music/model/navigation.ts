@@ -1,5 +1,5 @@
 import type { AppIconName } from "@/shared/ui/AppIcon";
-export type Page = "home" | "library" | "downloads";
+export type Page = "library";
 export type Category = "all" | "favorites" | "playlists" | "albums" | "artists";
 export type View = { category: Category; group?: string };
 export const categories: {
@@ -13,7 +13,5 @@ export const categories: {
   { id: "artists", label: "Исполнители", icon: "artist" },
 ];
 export const pages: { id: Page; label: string; icon: AppIconName }[] = [
-  { id: "home", label: "Главная", icon: "home" },
   { id: "library", label: "Медиатека", icon: "music" },
-  { id: "downloads", label: "Загрузки", icon: "download" },
 ];

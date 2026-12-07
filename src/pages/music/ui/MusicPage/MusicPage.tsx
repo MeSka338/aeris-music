@@ -9,13 +9,12 @@ import {
   useMusicLibrary,
 } from "@/entities/track";
 
-import { MusicDownloader } from "@/widgets/music-downloader";
 import { AddMusicModal } from "@/features/music-import";
 import { EditTrackModal } from "@/features/edit-track";
 import { AppIcon } from "@/shared/ui/AppIcon";
 import { Alert } from "@/shared/ui/Alert";
 import { EmptyState } from "@/shared/ui/EmptyState";
-import { LibraryActions, sorts, type Sheet } from "../LibraryActions";
+import { LibraryActions, type Sheet } from "../LibraryActions";
 import { AppPlayer } from "../AppPlayer";
 import { SyncButton } from "@/widgets/library-sync";
 import { useSyncSession } from "@/entities/sync-session";
@@ -37,11 +36,10 @@ export function MusicPage() {
   const { session: syncSession } = useSyncSession();
   const collections = useCollections();
   const audio = useAudioState();
-  const [page, setPage] = useState<Page>("home");
+  const [page, setPage] = useState<Page>("library");
   const [view, setView] = useState<View>({ category: "all" });
   const [query, setQuery] = useState("");
   const [searchOpen, setSearchOpen] = useState(false);
-  const [sort, setSort] = useState<keyof typeof sorts>("added");
   const [sheet, setSheet] = useState<Sheet | null>(null);
   const [playlistName, setPlaylistName] = useState("");
   const [importOpen, setImportOpen] = useState(false);
@@ -71,7 +69,6 @@ export function MusicPage() {
         return;
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
         event.preventDefault();
-        if (page === "downloads") navigate("library");
         setSearchOpen(true);
         searchInput.current?.focus();
       }
@@ -106,12 +103,11 @@ export function MusicPage() {
     return () => window.removeEventListener("keydown", onKeyDown);
   });
   const navigate = (next: Page) => {
-    if (page === "downloads" && next !== "downloads") void library.reload();
     setPage(next);
     setQuery("");
     setSearchOpen(false);
     selection.reset();
-    if (next === "home" || next === "library") setView({ category: "all" });
+    setView({ category: "all" });
   };
   const openCategory = (category: Category, group?: string) => {
     setPage("library");
@@ -135,13 +131,6 @@ export function MusicPage() {
       (t) => (t.artist || "Неизвестный исполнитель") === view.group,
     );
   tracks = filterTracks(tracks, query);
-  if (sort !== "added")
-    tracks = [...tracks].sort((a, b) =>
-      (sort === "title" ? a.title : a.artist || "").localeCompare(
-        sort === "title" ? b.title : b.artist || "",
-        "ru",
-      ),
-    );
   const selection = useTrackSelection(tracks.map((track) => track.id));
   const selected = selection.selectedIds;
   const selectionMode = selection.isSelectionMode;
@@ -181,14 +170,11 @@ export function MusicPage() {
   const filteredGroups = groups.filter((g) =>
     g.name.toLocaleLowerCase().includes(query.toLocaleLowerCase().trim()),
   );
-  const title =
-    page === "home"
-      ? "В вашем ритме"
+  const title = view.group
+    ? view.category === "playlists"
+      ? playlist?.name || "Плейлист"
       : view.group
-        ? view.category === "playlists"
-          ? playlist?.name || "Плейлист"
-          : view.group
-        : categories.find((c) => c.id === view.category)?.label || "Медиатека";
+    : categories.find((c) => c.id === view.category)?.label || "Медиатека";
   const play = async (track: Track) => {
     if (playingRequest.current) return;
     playingRequest.current = true;
@@ -198,9 +184,14 @@ export function MusicPage() {
         if (audio.isPlaying) audioEngine.pause();
         else await audioEngine.play();
       } else {
-        const playable = await Promise.all(
-          tracks.map(async (t) => ({ ...t, src: await getTrackUrl(t) })),
-        );
+        const playable = audioEngine.usesNativeAudio
+          ? tracks.map((track) => ({ ...track, src: "" }))
+          : await Promise.all(
+              tracks.map(async (track) => ({
+                ...track,
+                src: await getTrackUrl(track),
+              })),
+            );
         audioEngine.setQueue(playable, track.id);
         await audioEngine.playTrack(track.id);
       }
@@ -325,8 +316,8 @@ export function MusicPage() {
         </button>
         <button
           className={s.brand}
-          onClick={() => navigate("home")}
-          aria-label="aeris music — Главная"
+          onClick={() => navigate("library")}
+          aria-label="aeris music — Медиатека"
         >
           <img src="/aeris-logo.svg" alt="" />
           aeris music
@@ -337,7 +328,6 @@ export function MusicPage() {
           aria-label={searchOpen ? "Закрыть поиск" : "Поиск"}
           aria-expanded={searchOpen}
           onClick={() => {
-            if (page === "downloads") navigate("library");
             setSearchOpen(!searchOpen);
             setQuery("");
           }}
@@ -345,10 +335,7 @@ export function MusicPage() {
           <AppIcon name={searchOpen ? "close" : "search"} />
         </button>
       </header>
-      <div
-        className={`${s.search} ${!searchOpen ? s.searchCollapsed : ""}`}
-        hidden={page === "downloads"}
-      >
+      <div className={`${s.search} ${!searchOpen ? s.searchCollapsed : ""}`}>
         <AppIcon name="search" />
         <input
           ref={searchInput}
@@ -398,13 +385,12 @@ export function MusicPage() {
             {error || library.error || collections.error}
           </Alert>
         )}
-        <div hidden={page === "downloads"}>
+        <div>
           <section className={s.intro}>
-            {page === "home" ? (
+            {view.category === "all" ? (
               <span className={s.eyebrow}>ВАША МУЗЫКА. ВАШ МОМЕНТ.</span>
             ) : (
-              page === "library" &&
-              view.category !== "all" && (
+              page === "library" && (
                 <button
                   className={s.back}
                   onClick={() =>
@@ -423,13 +409,12 @@ export function MusicPage() {
               <span className={s.titleDot}>.</span>
             </h1>
             <p>
-              {page === "home"
+              {view.category === "all"
                 ? "Всё, что любите слушать, — рядом."
                 : `${grouped ? groups.length : tracks.length} ${grouped ? "в коллекции" : "треков"}`}
             </p>
           </section>
-          {(page === "home" ||
-            (page === "library" && view.category === "all")) && (
+          {page === "library" && view.category === "all" && (
             <>
               <div className={s.shortcuts}>
                 {categories.map((c) => (
@@ -463,13 +448,6 @@ export function MusicPage() {
                   <AppIcon name="plus" />
                   Добавить музыку
                 </button>
-                <button
-                  className={s.secondaryButton}
-                  onClick={() => navigate("downloads")}
-                  aria-label="Скачать музыку"
-                >
-                  <AppIcon name="download" />
-                </button>
               </div>
             </>
           )}
@@ -484,8 +462,7 @@ export function MusicPage() {
           )}
           <div className={s.listHeader}>
             <h2>
-              {page === "home" ||
-              (page === "library" && view.category === "all")
+              {page === "library" && view.category === "all"
                 ? "Треки"
                 : grouped
                   ? "Коллекция"
@@ -501,16 +478,6 @@ export function MusicPage() {
               ) : (
                 !grouped && (
                   <>
-                    <button
-                      className={s.iconButton}
-                      onClick={(event) => {
-                        setActionAnchor(event.currentTarget);
-                        setSheet({ type: "sort" });
-                      }}
-                      aria-label={`Сортировка: ${sorts[sort]}`}
-                    >
-                      <AppIcon name="sort" />
-                    </button>
                     <button
                       className={s.textButton}
                       onClick={() => {
@@ -643,7 +610,7 @@ export function MusicPage() {
                     ? "Нажмите на сердце рядом с треком."
                     : view.category === "playlists"
                       ? "Откройте меню трека в медиатеке и выберите «В плейлист»."
-                      : "Импортируйте файлы или скачайте музыку по ссылке."
+                      : "Импортируйте аудиофайлы с устройства."
               }
               action={
                 query ? (
@@ -654,14 +621,12 @@ export function MusicPage() {
                   <button
                     className={s.textButton}
                     onClick={() =>
-                      page === "home" ||
-                      (view.category === "all" && page === "library")
+                      view.category === "all" && page === "library"
                         ? setImportOpen(true)
                         : navigate("library")
                     }
                   >
-                    {page === "home" ||
-                    (view.category === "all" && page === "library")
+                    {view.category === "all" && page === "library"
                       ? "Добавить музыку"
                       : "Открыть медиатеку"}
                   </button>
@@ -669,13 +634,6 @@ export function MusicPage() {
               }
             />
           )}
-        </div>
-        <div className={s.downloads} hidden={page !== "downloads"}>
-          <MusicDownloader
-            libraryLocked={syncSession.locked}
-            isActive={page === "downloads"}
-            onLibraryChange={library.reload}
-          />
         </div>
       </main>
       <footer className={s.dock}>
@@ -691,18 +649,6 @@ export function MusicPage() {
           }}
           onError={setError}
         />
-        <nav className={s.navigation} aria-label="Главная навигация">
-          {pages.map((p) => (
-            <button
-              key={p.id}
-              aria-current={page === p.id ? "page" : undefined}
-              onClick={() => navigate(p.id)}
-            >
-              <AppIcon name={p.icon} />
-              <span>{p.label}</span>
-            </button>
-          ))}
-        </nav>
       </footer>
       {importOpen && (
         <AddMusicModal
@@ -728,8 +674,6 @@ export function MusicPage() {
           anchor={actionAnchor}
           setSheet={setSheet}
           collections={collections}
-          sort={sort}
-          setSort={setSort}
           playlistId={
             page === "library" && view.category === "playlists"
               ? view.group

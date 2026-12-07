@@ -10,7 +10,11 @@
     "test:downloads": "node --test tests/downloader.test.cjs",
     "tauri": "tauri",
     "test": "node --test tests/*.test.cjs",
-    "test:architecture": "node --test tests/architecture.test.cjs"
+    "test:architecture": "node --test tests/architecture.test.cjs",
+    "ios:dev": "sh scripts/ios.sh dev --open --host",
+    "ios:build": "sh scripts/ios.sh build --open",
+    "ios:check": "sh scripts/ios.sh build --debug --target aarch64-sim --no-sign --ci",
+    "test:ios-audio": "sh scripts/check-ios-audio.sh"
   },
   "dependencies": {
     "@tauri-apps/api": "^2",

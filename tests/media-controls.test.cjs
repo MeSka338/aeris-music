@@ -4,7 +4,12 @@ const fs = require("node:fs");
 const vm = require("node:vm");
 const ts = require("typescript");
 
-function setup({ supported = true, unsupported = [], resolveArtwork } = {}) {
+function setup({
+  supported = true,
+  unsupported = [],
+  resolveArtwork,
+  native,
+} = {}) {
   const handlers = new Map([
     ["seekbackward", () => {}],
     ["seekforward", () => {}],
@@ -46,6 +51,7 @@ function setup({ supported = true, unsupported = [], resolveArtwork } = {}) {
         exports,
         Audio,
         Event,
+        EventTarget,
         console,
         window,
         navigator: supported ? { mediaSession: session } : {},
@@ -64,7 +70,7 @@ function setup({ supported = true, unsupported = [], resolveArtwork } = {}) {
   const { registerMediaControls } = load(
     "src/entities/track/model/playback/mediaControls.ts",
   );
-  const engine = new AudioEngine();
+  const engine = new AudioEngine(native);
   const tracks = ["a", "b", "c"].map((id) => ({ id, title: id, src: id }));
   engine.setQueue(tracks, "b");
   const cleanup = registerMediaControls(engine, { resolveArtwork });
@@ -179,4 +185,15 @@ test("partial API support and repeated registration clean up safely", async () =
   assert.equal(app.session.playbackState, "none");
   await app.engine.playTrack("c");
   assert.equal(app.session.metadata, null);
+});
+
+test("native iOS never registers a competing WebView now-playing session", () => {
+  const { session, handlers, cleanup } = setup({
+    native: { subscribe() {}, async command() {} },
+  });
+  assert.equal(session.metadata, undefined);
+  assert.equal(session.playbackState, undefined);
+  assert.equal(handlers.has("play"), false);
+  assert.equal(handlers.has("pause"), false);
+  cleanup();
 });

@@ -48,7 +48,16 @@ export function SeekControl({
     return () => window.clearTimeout(timeout);
   }, [pending]);
   const editing = useRef<
-    { kind: "pointer"; id: number } | { kind: "keyboard" } | null
+    | {
+        kind: "pointer";
+        id: number;
+        x: number;
+        y: number;
+        touch: boolean;
+        horizontal: boolean;
+      }
+    | { kind: "keyboard" }
+    | null
   >(null);
   const latest = useRef(0);
   const preview = (value: number) => {
@@ -83,9 +92,17 @@ export function SeekControl({
     )
       return;
     event.preventDefault();
-    event.currentTarget.focus({ preventScroll: true });
+    if (event.pointerType !== "touch")
+      event.currentTarget.focus({ preventScroll: true });
     event.currentTarget.setPointerCapture(event.pointerId);
-    editing.current = { kind: "pointer", id: event.pointerId };
+    editing.current = {
+      kind: "pointer",
+      id: event.pointerId,
+      x: event.clientX,
+      y: event.clientY,
+      touch: event.pointerType === "touch",
+      horizontal: false,
+    };
     preview(position(event));
   };
   const onPointerMove = (event: PointerEvent<HTMLInputElement>) => {
@@ -93,6 +110,17 @@ export function SeekControl({
       editing.current?.kind === "pointer" &&
       editing.current.id === event.pointerId
     ) {
+      const gesture = editing.current;
+      if (gesture.touch && !gesture.horizontal) {
+        const dx = Math.abs(event.clientX - gesture.x);
+        const dy = Math.abs(event.clientY - gesture.y);
+        if (dy > 8 && dy > dx) {
+          cancel();
+          return;
+        }
+        if (dx < 8) return;
+        gesture.horizontal = true;
+      }
       event.preventDefault();
       preview(position(event));
     }
@@ -103,6 +131,15 @@ export function SeekControl({
       editing.current.id !== event.pointerId
     )
       return;
+    const gesture = editing.current;
+    if (
+      gesture.touch &&
+      !gesture.horizontal &&
+      Math.abs(event.clientY - gesture.y) > 8
+    ) {
+      cancel();
+      return;
+    }
     preview(position(event));
     commit();
     if (event.currentTarget.hasPointerCapture(event.pointerId))

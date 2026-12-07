@@ -47,10 +47,22 @@ export function updateTrackCover(
   });
 }
 
-async function getLibraryFileUrl(
-  directory: "music" | "covers",
-  fileName: string,
-) {
-  const dir = await appLocalDataDir();
-  return convertFileSrc(await join(dir, directory, fileName));
+const libraryUrls = new Map<string, Promise<string>>();
+let libraryDirectory: Promise<string> | undefined;
+
+function getLibraryFileUrl(directory: "music" | "covers", fileName: string) {
+  const key = `${directory}/${fileName}`;
+  let url = libraryUrls.get(key);
+  if (!url) {
+    libraryDirectory ??= appLocalDataDir().catch((error) => {
+      libraryDirectory = undefined;
+      throw error;
+    });
+    url = libraryDirectory
+      .then((dir) => join(dir, directory, fileName))
+      .then(convertFileSrc);
+    libraryUrls.set(key, url);
+    void url.catch(() => libraryUrls.delete(key));
+  }
+  return url;
 }

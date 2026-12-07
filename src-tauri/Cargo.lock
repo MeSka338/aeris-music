@@ -4329,6 +4329,7 @@ dependencies = [
  "axum",
  "axum-server",
  "base64 0.22.1",
+ "cc",
  "fs2",
  "if-addrs",
  "libc",

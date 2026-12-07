@@ -7,6 +7,9 @@ export function registerMediaControls(
     resolveArtwork?: (track: AudioTrack) => Promise<MediaImage[]>;
   } = {},
 ): () => void {
+  // Native iOS owns the audio session, lock screen metadata and remote commands.
+  // Registering WebView handlers as well would create a competing paused session.
+  if (engine.usesNativeAudio) return () => {};
   const session = navigator.mediaSession;
   const run = (action: () => void | Promise<void>) => {
     void Promise.resolve()

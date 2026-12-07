@@ -6,26 +6,18 @@ import { AppDialog } from "@/shared/ui/AppDialog";
 import type { useCollections } from "../../model/useCollections";
 import s from "./LibraryActions.module.scss";
 export type Sheet =
-  | { type: "sort" }
   | { type: "actions"; track: Track }
   | { type: "playlistTrack"; track: Track }
   | { type: "playlistTracks"; ids: string[] }
   | { type: "playlistForm"; id?: string; trackId?: string; trackIds?: string[] }
   | { type: "delete"; ids: string[] }
   | { type: "deletePlaylist"; id: string };
-export const sorts = {
-  added: "Сначала новые",
-  title: "По названию",
-  artist: "По исполнителю",
-};
 type Props = {
   sheet: Sheet;
   locked?: boolean;
   anchor?: HTMLElement | null;
   setSheet: (sheet: Sheet | null) => void;
   collections: ReturnType<typeof useCollections>;
-  sort: keyof typeof sorts;
-  setSort: (sort: keyof typeof sorts) => void;
   playlistId?: string;
   playlistName: string;
   setPlaylistName: (name: string) => void;
@@ -41,8 +33,6 @@ export function LibraryActions({
   anchor,
   setSheet,
   collections,
-  sort,
-  setSort,
   playlistId,
   playlistName,
   setPlaylistName,
@@ -55,26 +45,22 @@ export function LibraryActions({
   return (
     <AppDialog
       anchor={
-        ["actions", "sort", "playlistTrack", "playlistTracks"].includes(
-          sheet.type,
-        )
+        ["actions", "playlistTrack", "playlistTracks"].includes(sheet.type)
           ? anchor
           : undefined
       }
       title={
-        sheet.type === "sort"
-          ? "Сортировка"
-          : sheet.type === "actions"
-            ? "Действия с треком"
-            : sheet.type === "playlistTrack" || sheet.type === "playlistTracks"
-              ? "Добавить в плейлист"
-              : sheet.type === "playlistForm"
-                ? sheet.id
-                  ? "Название плейлиста"
-                  : "Новый плейлист"
-                : sheet.type === "deletePlaylist"
-                  ? "Удалить плейлист?"
-                  : "Удалить музыку?"
+        sheet.type === "actions"
+          ? "Действия с треком"
+          : sheet.type === "playlistTrack" || sheet.type === "playlistTracks"
+            ? "Добавить в плейлист"
+            : sheet.type === "playlistForm"
+              ? sheet.id
+                ? "Название плейлиста"
+                : "Новый плейлист"
+              : sheet.type === "deletePlaylist"
+                ? "Удалить плейлист?"
+                : "Удалить музыку?"
       }
       onClose={() => {
         if (!busy) setSheet(null);
@@ -84,23 +70,6 @@ export function LibraryActions({
         disabled={locked || busy}
         style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}
       >
-        {sheet.type === "sort" && (
-          <div className={s.sheetOptions}>
-            {(Object.keys(sorts) as (keyof typeof sorts)[]).map((key) => (
-              <button
-                key={key}
-                aria-pressed={sort === key}
-                onClick={() => {
-                  setSort(key);
-                  setSheet(null);
-                }}
-              >
-                {sorts[key]}
-                {sort === key && <AppIcon name="check" />}
-              </button>
-            ))}
-          </div>
-        )}
         {sheet.type === "actions" && (
           <>
             <div className={s.sheetTrack}>

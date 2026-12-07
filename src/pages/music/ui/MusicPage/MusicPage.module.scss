@@ -589,6 +589,7 @@
 .dock {
   flex-shrink: 0;
   padding-top: 4px;
+  padding-bottom: env(safe-area-inset-bottom);
   background: var(--color-bg);
 }
 

@@ -23,7 +23,6 @@ export function TrackMetadataFields({
 
       <TextField label="Исполнитель" {...register("artist")} />
       <TextField label="Альбом" {...register("album")} />
-      <TextField label="Жанр" {...register("genre")} />
     </>
   );
 }

@@ -28,8 +28,8 @@ export function DesktopNavigation({
     <aside className={s.sidebar}>
       <button
         className={s.brand}
-        aria-label="aeris music — Главная"
-        onClick={() => onNavigate("home")}
+        aria-label="aeris music — Медиатека"
+        onClick={() => onNavigate("library")}
       >
         <img src="/aeris-logo.svg" alt="" />
         aeris music

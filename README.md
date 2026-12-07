@@ -22,12 +22,16 @@ On macOS Apple Silicon, put the Deno executable at `.tools/deno/deno`. The app u
 
 ## iOS development in Xcode
 
-Before building or running from Xcode, start the Tauri development session and keep it running:
+Run/Build works directly in Xcode with a bundled frontend. If no Tauri session is running, the **Build Rust Code** script temporarily starts `tauri ios build --open`, prepares the frontend, compiles Rust, then stops its helper. There is no nested Xcode build or dependency on a running Vite server.
 
-```sh
-pnpm tauri ios dev --open --host
-```
+For hot reload on iPhone, run `pnpm ios:dev` and keep that terminal open. Choose the computer's Wi-Fi address when prompted. Xcode reuses this session. `pnpm ios:build` opens Xcode with a bundled build session; `pnpm ios:check` builds for the simulator without signing.
 
-Select the computer's Wi-Fi address when prompted. This command starts Vite, opens Xcode and provides the local Tauri service used by the **Build Rust Code** phase.
+The `ios:*` launchers refuse to start a second session while one is live. This prevents a second build from overwriting and deleting the connection file of a running development session. Use Run in Xcode, or stop the existing terminal session before launching a different mode. If an old session has already lost its connection file, stop it once before building again.
 
-If Xcode reports `failed to read .../.tauri/cli-options-server.json`, restart this development session before pressing Run again. Do not run a separate `tauri ios build` alongside an open dev session for this checkout; after a standalone build, restart `ios dev` to restore Xcode's connection.
+Rust/compiler/linker errors retain their original diagnostics; they do not trigger session recovery.
+
+## iOS audio
+
+On iOS, playback uses `src-tauri/ios/NativeAudio.mm` (AVAudioPlayer), built into the Rust library by `build.rs`. The UI sends commands through `native_audio` and receives authoritative `native-audio-state` snapshots. Neighboring files are prepared ahead of time; the native queue, repeat, remote controls, interruption handling and Now Playing metadata continue independently of the WebView. `UIBackgroundModes: audio` is required. Desktop/browser playback continues to use HTML audio.
+
+With an iOS simulator already booted, run `pnpm test:ios-audio` to test the native implementation using generated WAV files in an isolated test app. It verifies playback, prepared switching latency, full-size artwork, Now Playing playback rate, interruptions, automatic advancement and repeat. The script removes its test app afterward.

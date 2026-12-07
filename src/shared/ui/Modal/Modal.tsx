@@ -28,7 +28,7 @@ export function Modal({
           'button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), a[href], [tabindex="0"]',
         ),
       ).filter((element) => element.getClientRects().length > 0);
-    (focusable()[0] || panel).focus();
+    panel.focus({ preventScroll: true });
     const trap = (event: KeyboardEvent) => {
       if (event.key !== "Tab") return;
       const elements = focusable();

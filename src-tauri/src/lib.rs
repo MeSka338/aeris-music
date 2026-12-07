@@ -3,6 +3,8 @@ use tauri::Manager;
 mod downloader;
 mod library;
 mod metadata;
+#[cfg(target_os = "ios")]
+mod native_audio;
 mod repository;
 mod selected_file;
 mod sync;
@@ -27,6 +29,8 @@ pub fn run() {
     let builder = builder.plugin(tauri_plugin_barcode_scanner::init());
     builder
         .invoke_handler(tauri::generate_handler![
+            #[cfg(target_os = "ios")]
+            native_audio::native_audio,
             repository::initialize_collections,
             repository::get_collections,
             repository::save_collections,

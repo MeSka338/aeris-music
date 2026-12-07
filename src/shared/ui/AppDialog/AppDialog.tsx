@@ -5,6 +5,7 @@ import {
   type CSSProperties,
   type ReactNode,
 } from "react";
+import { useSheetDismiss } from "@/shared/lib/hooks";
 import { AppIcon } from "@/shared/ui/AppIcon";
 import s from "./AppDialog.module.scss";
 export function AppDialog({
@@ -12,6 +13,7 @@ export function AppDialog({
   onClose,
   children,
   full = false,
+  swipeToClose = false,
   anchor,
   className = "",
 }: {
@@ -19,14 +21,17 @@ export function AppDialog({
   onClose: () => void;
   children: ReactNode;
   full?: boolean;
+  swipeToClose?: boolean;
   anchor?: HTMLElement | null;
   className?: string;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
+  const dismiss = useSheetDismiss(ref, swipeToClose, onClose);
   const [position, setPosition] = useState<CSSProperties>();
   useEffect(() => {
     const dialog = ref.current!;
     dialog.showModal();
+    dialog.focus({ preventScroll: true });
     return () => dialog.close();
   }, []);
   useEffect(() => {
@@ -65,7 +70,21 @@ export function AppDialog({
   return (
     <dialog
       ref={ref}
-      style={position}
+      tabIndex={-1}
+      style={{
+        ...position,
+        ...(swipeToClose
+          ? {
+              transform: `translateY(${dismiss.offset}px)`,
+              transition: dismiss.dragging
+                ? "none"
+                : dismiss.closing
+                  ? "transform 240ms cubic-bezier(0.32, 0, 0.67, 0)"
+                  : "transform 380ms cubic-bezier(0.22, 1.4, 0.36, 1)",
+              pointerEvents: dismiss.closing ? "none" : undefined,
+            }
+          : {}),
+      }}
       className={`${full ? s.fullDialog : s.sheet} ${position ? s.anchoredDialog : ""} ${className}`}
       aria-label={title}
       onCancel={(event) => {

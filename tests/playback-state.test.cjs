@@ -3,7 +3,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const vm = require("node:vm");
 const ts = require("typescript");
-function setup({ fixedVolume = false, navigator } = {}) {
+function setup({ fixedVolume = false, navigator, native } = {}) {
   const contexts = [];
   const audioElements = [];
   class Audio extends EventTarget {
@@ -55,6 +55,7 @@ function setup({ fixedVolume = false, navigator } = {}) {
         connect: (target) => {
           this.input = target;
         },
+        disconnect() {},
       };
     }
     async resume() {
@@ -73,9 +74,9 @@ function setup({ fixedVolume = false, navigator } = {}) {
         compilerOptions: { module: ts.ModuleKind.CommonJS },
       },
     ).outputText,
-    { exports, Audio, Event, AudioContext, navigator },
+    { exports, Audio, Event, EventTarget, AudioContext, navigator },
   );
-  const engine = new exports.AudioEngine();
+  const engine = new exports.AudioEngine(native);
   const tracks = ["a", "b", "c"].map((id) => ({
     id,
     title: id,
@@ -205,3 +206,105 @@ for (const navigator of [
     assert.equal(contexts.length, 1);
   });
 }
+
+test("next uses the warmed audio, preserves volume/mute and keeps subscribers attached", async () => {
+  const { engine, audioElements } = setup();
+  await engine.playTrack("b");
+  engine.setVolume(0.35);
+  engine.toggleMute();
+  const warm = audioElements.find((audio) => audio.src === "c.mp3");
+  assert.ok(warm, "next track is prepared before the skip");
+  let snapshot;
+  engine.subscribe((state) => {
+    snapshot = state;
+  });
+  await engine.next();
+  assert.equal(warm.paused, false);
+  assert.equal(warm.volume, 0.35);
+  assert.equal(warm.muted, true);
+  assert.equal(snapshot.trackName, "c");
+  assert.equal(snapshot.isPlaying, true);
+  warm.currentTime = 27;
+  warm.dispatchEvent(new Event("timeupdate"));
+  assert.equal(snapshot.currentTime, 27);
+  audioElements[0].dispatchEvent(new Event("ended"));
+  assert.equal(
+    engine.getCurrentTrack().id,
+    "c",
+    "old media events must be ignored",
+  );
+  await engine.previous();
+  assert.equal(
+    audioElements[0].paused,
+    false,
+    "previous track reuses its prepared audio",
+  );
+});
+
+test("iOS gain follows warmed players across skips and discarded players disconnect", async () => {
+  const { engine, contexts } = setup({ fixedVolume: true });
+  engine.setVolume(0.25);
+  await engine.playTrack("b");
+  await engine.next();
+  assert.equal(engine.getState().volume, 0.25);
+  assert.equal(contexts.length, 1);
+  assert.equal(contexts[0].audio.src, "c.mp3");
+  await engine.previous();
+  engine.destroy();
+  assert.equal(engine.getCurrentTrack(), null);
+});
+
+test("native iOS state is authoritative and switching never starts WebView audio", async () => {
+  const commands = [];
+  let notify;
+  const state = {
+    id: null,
+    isPlaying: false,
+    currentTime: 0,
+    duration: 200,
+    volume: 0.6,
+    isMuted: false,
+    repeatMode: "off",
+  };
+  const native = {
+    subscribe(callback) {
+      notify = callback;
+    },
+    async command(action, payload) {
+      commands.push({ action, payload });
+      if (action === "playTrack") {
+        state.id = payload.id;
+        state.isPlaying = true;
+      }
+      if (action === "pause") state.isPlaying = false;
+      if (action === "next") {
+        state.id = "c";
+        state.isPlaying = true;
+      }
+      notify({ ...state });
+    },
+  };
+  const { engine, audioElements } = setup({ native });
+  await engine.playTrack("b");
+  assert.equal(engine.usesNativeAudio, true);
+  assert.equal(engine.getState().isPlaying, true);
+  assert.equal(engine.getCurrentTrack().id, "b");
+  await engine.next();
+  assert.equal(commands.at(-1).action, "next");
+  assert.equal(engine.getCurrentTrack().id, "c");
+  await engine.pause();
+  assert.equal(engine.getState().isPlaying, false);
+  notify({ ...state, id: "a", isPlaying: true, currentTime: 37 });
+  assert.equal(
+    engine.getCurrentTrack().id,
+    "a",
+    "remote/background skip updates the UI",
+  );
+  assert.equal(engine.getState().currentTime, 37);
+  assert.equal(audioElements.length, 1);
+  assert.equal(
+    audioElements[0].src,
+    undefined,
+    "WebView never acquires a competing media session",
+  );
+});
