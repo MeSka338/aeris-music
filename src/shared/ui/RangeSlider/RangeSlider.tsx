@@ -20,12 +20,17 @@ export const RangeSlider = ({
   return (
     <input
       {...props}
-      className={className || s.root}
+      className={`${s.root} ${className || ""}`}
       type="range"
       min={min}
       max={max}
       value={value}
-      style={{ ...style, "--range-progress": `${progress}%` } as CSSProperties}
+      style={
+        {
+          ...style,
+          "--range-progress": `${Math.max(0, Math.min(100, Number.isFinite(progress) ? progress : 0))}%`,
+        } as CSSProperties
+      }
     />
   );
 };

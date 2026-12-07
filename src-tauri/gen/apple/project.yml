@@ -10,7 +10,7 @@ configs:
 settingGroups:
   app:
     base:
-      PRODUCT_NAME: tauri-app
+      PRODUCT_NAME: aeris music
       PRODUCT_BUNDLE_IDENTIFIER: com.khaled.tauri-app
 targetTemplates:
   app:
@@ -44,6 +44,9 @@ targets:
     info:
       path: tauri-app_iOS/Info.plist
       properties:
+        NSLocalNetworkUsageDescription: Синхронизация музыки между вашими устройствами по Wi-Fi только по вашему запросу.
+        NSBonjourServices: ["_aero-sync._tcp"]
+        NSCameraUsageDescription: Сканирование QR-кода на компьютере для подключения устройств.
         LSRequiresIPhoneOS: true
         UILaunchStoryboardName: LaunchScreen
         UIRequiredDeviceCapabilities: [arm64, metal]
@@ -56,6 +59,7 @@ targets:
           - UIInterfaceOrientationPortraitUpsideDown
           - UIInterfaceOrientationLandscapeLeft
           - UIInterfaceOrientationLandscapeRight
+        CFBundleDisplayName: aeris music
         CFBundleShortVersionString: 0.1.0
         CFBundleVersion: "0.1.0"
     entitlements:

@@ -1,4 +1,4 @@
-import { AppIcon } from "./AppIcon";
+import { AppIcon } from "@/shared/ui/AppIcon";
 import {
   categories,
   pages,
@@ -28,10 +28,11 @@ export function DesktopNavigation({
     <aside className={s.sidebar}>
       <button
         className={s.brand}
-        aria-label="aero — Главная"
+        aria-label="aeris music — Главная"
         onClick={() => onNavigate("home")}
       >
-        aero<span>ЛИЧНАЯ КОЛЛЕКЦИЯ</span>
+        <img src="/aeris-logo.svg" alt="" />
+        aeris music
       </button>
       <nav className={s.sideNav} aria-label="Главная навигация">
         {pages.map((item) => (

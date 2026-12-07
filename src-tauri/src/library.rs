@@ -1,4 +1,5 @@
 use crate::metadata::read_metadata;
+use crate::repository::Repository;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::io::Read;
@@ -9,7 +10,7 @@ use std::{
 };
 use tauri::Manager;
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Track {
     pub id: String,
@@ -44,7 +45,7 @@ pub struct UpdateTrackMetadata {
     pub genre: Option<String>,
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn update_track_metadata(
     app: tauri::AppHandle,
     id: String,
@@ -55,7 +56,9 @@ pub fn update_track_metadata(
     }
 
     let dir = get_library_dir(&app)?;
-    let mut tracks = read_tracks(&dir)?;
+    let mut repo = Repository::open(&dir)?;
+    repo.ensure_writable()?;
+    let mut tracks = repo.data.tracks.clone();
 
     let track = tracks
         .iter_mut()
@@ -69,14 +72,13 @@ pub fn update_track_metadata(
 
     let updated_track = track.clone();
 
-    let json = serde_json::to_string_pretty(&tracks).map_err(|error| error.to_string())?;
-
-    fs::write(dir.join("library.json"), json).map_err(|error| error.to_string())?;
+    repo.data.tracks = tracks;
+    repo.save()?;
 
     Ok(updated_track)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn update_track_cover(
     app: tauri::AppHandle,
     id: String,
@@ -100,7 +102,9 @@ pub fn update_track_cover(
     }
 
     let dir = get_library_dir(&app)?;
-    let mut tracks = read_tracks(&dir)?;
+    let mut repo = Repository::open(&dir)?;
+    repo.ensure_writable()?;
+    let mut tracks = repo.data.tracks.clone();
 
     let track = tracks
         .iter_mut()
@@ -120,37 +124,26 @@ pub fn update_track_cover(
 
     let cover_file_name = save_cover(&dir, &cover_id, &data, &extension)?;
 
-    let old_cover = track.cover_file_name.clone();
+    repo.archive(track, "Заменена обложка")?;
 
     track.cover_file_name = Some(cover_file_name);
 
     let updated_track = track.clone();
 
-    let json = serde_json::to_string_pretty(&tracks).map_err(|error| error.to_string())?;
-
-    fs::write(dir.join("library.json"), json).map_err(|error| error.to_string())?;
-
-    if let Some(file_name) = old_cover {
-        let old_cover_path = dir.join("covers").join(file_name);
-
-        if old_cover_path.exists() {
-            if let Err(error) = fs::remove_file(&old_cover_path) {
-                eprintln!("Failed to delete old cover: {}", error);
-            }
-        }
-    }
+    repo.data.tracks = tracks;
+    repo.save()?;
 
     Ok(updated_track)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn get_tracks(app: tauri::AppHandle) -> Result<Vec<Track>, String> {
     let dir = get_library_dir(&app)?;
 
-    read_tracks(&dir)
+    Ok(Repository::open(&dir)?.data.tracks)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn import_track(app: tauri::AppHandle, source_path: String) -> Result<Track, String> {
     // 1. Получаем путь к оригинальному файлу
     let selected = crate::selected_file::SelectedFile::open(&app, &source_path)?;
@@ -174,7 +167,9 @@ pub fn import_track(app: tauri::AppHandle, source_path: String) -> Result<Track,
     // 3. Получаем папку приложения
     let dir = get_library_dir(&app)?;
     let hash = calculate_file_hash(source)?;
-    let mut tracks = read_tracks(&dir)?;
+    let mut repo = Repository::open(&dir)?;
+    repo.ensure_writable()?;
+    let mut tracks = repo.data.tracks.clone();
 
     let is_duplicate = tracks
         .iter()
@@ -219,7 +214,7 @@ pub fn import_track(app: tauri::AppHandle, source_path: String) -> Result<Track,
     };
 
     let track = Track {
-        id,
+        id: id.clone(),
         title: metadata.title.unwrap_or(title),
         file_name,
         hash: Some(hash),
@@ -231,16 +226,18 @@ pub fn import_track(app: tauri::AppHandle, source_path: String) -> Result<Track,
     };
 
     // 7. Обновляем JSON
+    repo.data
+        .identities
+        .insert(id.clone(), uuid::Uuid::new_v4().to_string());
     tracks.insert(0, track.clone());
 
-    let json = serde_json::to_string_pretty(&tracks).map_err(|error| error.to_string())?;
-
-    fs::write(dir.join("library.json"), json).map_err(|error| error.to_string())?;
+    repo.data.tracks = tracks;
+    repo.save()?;
 
     Ok(track)
 }
 
-fn get_library_dir(app: &tauri::AppHandle) -> Result<PathBuf, String> {
+pub(crate) fn get_library_dir(app: &tauri::AppHandle) -> Result<PathBuf, String> {
     let path = app
         .path()
         .app_local_data_dir()
@@ -251,40 +248,34 @@ fn get_library_dir(app: &tauri::AppHandle) -> Result<PathBuf, String> {
     Ok(path)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn delete_track(app: tauri::AppHandle, id: String) -> Result<(), String> {
     let dir = get_library_dir(&app)?;
-    let mut tracks = read_tracks(&dir)?;
+    let mut repo = Repository::open(&dir)?;
+    repo.ensure_writable()?;
+    let mut tracks = repo.data.tracks.clone();
 
     let track = tracks
         .iter()
         .find(|track| track.id == id)
         .ok_or("Track not found".to_string())?;
 
-    let file_path = dir.join("music").join(&track.file_name);
-
-    if file_path.exists() {
-        fs::remove_file(&file_path).map_err(|error| error.to_string())?;
-    }
-
-    if let Some(cover_file_name) = &track.cover_file_name {
-        let cover_path = dir.join("covers").join(cover_file_name);
-
-        if cover_path.exists() {
-            fs::remove_file(&cover_path).map_err(|error| error.to_string())?;
-        }
-    }
-
+    let removed = track.clone();
     tracks.retain(|track| track.id != id);
-
-    let json = serde_json::to_string_pretty(&tracks).map_err(|error| error.to_string())?;
-
-    fs::write(dir.join("library.json"), json).map_err(|error| error.to_string())?;
+    repo.transaction(|repo| {
+        repo.archive(&removed, "Удалён из медиатеки")?;
+        repo.data.collections.favorites.retain(|v| v != &id);
+        for playlist in &mut repo.data.collections.playlists {
+            playlist.track_ids.retain(|v| v != &id);
+        }
+        repo.data.tracks = tracks;
+        repo.save()
+    })?;
 
     Ok(())
 }
 
-fn calculate_file_hash(path: &Path) -> Result<String, String> {
+pub(crate) fn calculate_file_hash(path: &Path) -> Result<String, String> {
     let mut file = fs::File::open(path).map_err(|error| error.to_string())?;
 
     let mut hasher = Sha256::new();
@@ -303,20 +294,6 @@ fn calculate_file_hash(path: &Path) -> Result<String, String> {
     let hash = hasher.finalize();
 
     Ok(hash.iter().map(|byte| format!("{:02x}", byte)).collect())
-}
-
-fn read_tracks(dir: &PathBuf) -> Result<Vec<Track>, String> {
-    let file_path = dir.join("library.json");
-
-    if !file_path.exists() {
-        return Ok(Vec::new());
-    }
-
-    let content = fs::read_to_string(file_path).map_err(|error| error.to_string())?;
-
-    let tracks: Vec<Track> = serde_json::from_str(&content).map_err(|error| error.to_string())?;
-
-    Ok(tracks)
 }
 
 fn save_cover(dir: &Path, id: &str, data: &[u8], extension: &str) -> Result<String, String> {

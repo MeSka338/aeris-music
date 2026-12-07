@@ -1,11 +1,13 @@
+import { useSyncSession } from "@/features/library-sync/model/SyncContext";
 import { useEffect, useState } from "react";
 import { audioEngine } from "@/shared/lib/audio/audioEngineInstance";
 import { registerMediaControls } from "@/shared/lib/audio/mediaControls";
 import { resolveMediaArtwork } from "@/entities/track/api/mediaArtwork";
 import { useAudioState } from "@/shared/hooks/useAudioState";
 import { useTrackCoverUrl } from "@/entities/track/model/useTrackCoverUrl";
-import { formatTime } from "@/shared/utils/formatTime";
-import { AppIcon, type AppIconName } from "./AppIcon";
+import { SeekControl } from "@/features/seek-track/ui/SeekControl";
+import { RangeSlider } from "@/shared/ui/RangeSlider";
+import { AppIcon, type AppIconName } from "@/shared/ui/AppIcon";
 import { AppDialog } from "./AppDialog";
 import s from "./MusicApp.module.scss";
 export function AppPlayer({
@@ -20,6 +22,7 @@ export function AppPlayer({
   onError: (message: string) => void;
 }) {
   const state = useAudioState();
+  const { session: syncSession } = useSyncSession();
   const track = audioEngine.getCurrentTrack();
   const cover = useTrackCoverUrl(track);
   const [expanded, setExpanded] = useState(false);
@@ -67,7 +70,7 @@ export function AppPlayer({
       className={s.iconButton}
       aria-label={label}
       aria-pressed={pressed}
-      disabled={disabled}
+      disabled={disabled || (name === "heart" && syncSession.locked)}
       onClick={onClick}
     >
       <AppIcon name={name} />
@@ -140,20 +143,17 @@ export function AppPlayer({
               state.repeatMode === "one",
             )}
           </div>
-          <label className={s.desktopSeek}>
-            <span>{formatTime(state.currentTime)}</span>
-            <input
-              type="range"
-              aria-label="Позиция воспроизведения"
-              min={0}
-              max={state.duration || 0}
-              step={0.1}
-              value={Math.min(state.currentTime, state.duration)}
-              disabled={!state.duration}
-              onChange={(event) => audioEngine.seek(Number(event.target.value))}
-            />
-            <span>{formatTime(state.duration)}</span>
-          </label>
+          <SeekControl
+            key={track.id}
+            className={s.desktopSeek}
+            inline
+            currentTime={state.currentTime}
+            duration={state.duration}
+            onCommit={(seconds) => {
+              if (audioEngine.getCurrentTrack()?.id === track.id)
+                audioEngine.seek(seconds);
+            }}
+          />
         </div>
         <div className={s.desktopPlayerActions}>
           {control(
@@ -162,8 +162,7 @@ export function AppPlayer({
             () => audioEngine.toggleMute(),
             state.isMuted,
           )}
-          <input
-            type="range"
+          <RangeSlider
             aria-label="Громкость"
             min={0}
             max={1}
@@ -238,24 +237,16 @@ export function AppPlayer({
                 favorites.includes(track.id),
               )}
             </div>
-            <div className={s.seek}>
-              <input
-                type="range"
-                aria-label="Позиция воспроизведения"
-                min={0}
-                max={state.duration || 0}
-                step={0.1}
-                value={Math.min(state.currentTime, state.duration)}
-                disabled={!state.duration}
-                onChange={(event) =>
-                  audioEngine.seek(Number(event.target.value))
-                }
-              />
-              <div>
-                <span>{formatTime(state.currentTime)}</span>
-                <span>{formatTime(state.duration)}</span>
-              </div>
-            </div>
+            <SeekControl
+              key={track.id}
+              className={s.seek}
+              currentTime={state.currentTime}
+              duration={state.duration}
+              onCommit={(seconds) => {
+                if (audioEngine.getCurrentTrack()?.id === track.id)
+                  audioEngine.seek(seconds);
+              }}
+            />
             <div className={s.transport}>
               {control(
                 "shuffle",
@@ -297,8 +288,8 @@ export function AppPlayer({
             <label className={s.volume}>
               <AppIcon name="volume" />
               <span className={s.srOnly}>Громкость</span>
-              <input
-                type="range"
+              <RangeSlider
+                aria-label="Громкость"
                 min={0}
                 max={1}
                 step={0.01}

@@ -9,9 +9,11 @@ import { useMusicLibrary } from "@/widgets/music-library/model/useMusicLibrary";
 import { MusicDownloader } from "@/widgets/music-downloader";
 import { AddMusicModal } from "@/features/music-import";
 import { EditTrackModal } from "@/features/edit-track";
-import { AppIcon } from "./AppIcon";
+import { AppIcon } from "@/shared/ui/AppIcon";
 import { LibraryActions, sorts, type Sheet } from "./LibraryActions";
 import { AppPlayer } from "./AppPlayer";
+import { SyncButton } from "@/features/library-sync/ui/SyncButton";
+import { useSyncSession } from "@/features/library-sync/model/SyncContext";
 import { useCollections } from "./useCollections";
 import { DesktopNavigation } from "./DesktopNavigation";
 import {
@@ -27,6 +29,7 @@ import s from "./MusicApp.module.scss";
 
 export function MusicApp() {
   const library = useMusicLibrary();
+  const { session: syncSession } = useSyncSession();
   const collections = useCollections();
   const audio = useAudioState();
   const [page, setPage] = useState<Page>("home");
@@ -210,7 +213,7 @@ export function MusicApp() {
     setBusy(true);
     try {
       const removed = await library.removeTracks(ids);
-      collections.removeTracks(removed);
+      await collections.removeTracks(removed);
       selection.removeIds(removed);
       setSheet(null);
     } finally {
@@ -268,6 +271,7 @@ export function MusicApp() {
       {!selectionMode && (
         <>
           <button
+            disabled={syncSession.locked}
             className={s.favoriteButton}
             aria-label={`Избранное: ${track.title}`}
             aria-pressed={collections.favorites.includes(track.id)}
@@ -305,7 +309,9 @@ export function MusicApp() {
           {pages.find((item) => item.id === page)?.label}
           <small>Ваша музыка на этом устройстве</small>
         </span>
+        <SyncButton />
         <button
+          disabled={syncSession.locked}
           className={`${s.primaryButton} ${s.desktopAdd}`}
           onClick={() => setImportOpen(true)}
         >
@@ -315,9 +321,10 @@ export function MusicApp() {
         <button
           className={s.brand}
           onClick={() => navigate("home")}
-          aria-label="aero — Главная"
+          aria-label="aeris music — Главная"
         >
-          aero<span>ЛИЧНАЯ КОЛЛЕКЦИЯ</span>
+          <img src="/aeris-logo.svg" alt="" />
+          aeris music
         </button>
         <button
           className={s.iconButton}
@@ -372,6 +379,12 @@ export function MusicApp() {
           )
         }
       >
+        {syncSession.locked && (
+          <div className={s.syncNotice} role="status">
+            Коллекция синхронизируется. Прослушивание доступно; изменения можно
+            будет внести после завершения сеанса.
+          </div>
+        )}
         {(error || library.error || collections.error) && (
           <div className={s.error} role="alert">
             {error || library.error || collections.error}
@@ -441,6 +454,7 @@ export function MusicApp() {
               <div className={s.addActions}>
                 <button
                   className={s.primaryButton}
+                  disabled={syncSession.locked}
                   onClick={() => setImportOpen(true)}
                 >
                   <AppIcon name="plus" />
@@ -652,6 +666,7 @@ export function MusicApp() {
         </div>
         <div className={s.downloads} hidden={page !== "downloads"}>
           <MusicDownloader
+            libraryLocked={syncSession.locked}
             isActive={page === "downloads"}
             onLibraryChange={library.reload}
           />
@@ -703,6 +718,7 @@ export function MusicApp() {
       {sheet && (
         <LibraryActions
           sheet={sheet}
+          locked={syncSession.locked}
           anchor={actionAnchor}
           setSheet={setSheet}
           collections={collections}

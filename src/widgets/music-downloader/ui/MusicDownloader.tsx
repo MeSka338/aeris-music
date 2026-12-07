@@ -6,8 +6,10 @@ import s from "./MusicDownloader.module.scss";
 export function MusicDownloader({
   isActive = true,
   onLibraryChange,
+  libraryLocked = false,
 }: {
   isActive?: boolean;
+  libraryLocked?: boolean;
   onLibraryChange?: () => void | Promise<void>;
 }) {
   const form = useDownloadSettings();
@@ -38,6 +40,7 @@ export function MusicDownloader({
           items={session.items}
           isDownloading={session.isDownloading}
           isSaving={session.isSaving}
+          saveBlocked={libraryLocked && form.settings.destination !== "folder"}
           destination={form.settings.destination}
           error={session.error}
           onChange={session.updateItem}

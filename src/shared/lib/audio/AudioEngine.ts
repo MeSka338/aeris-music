@@ -14,6 +14,8 @@ export type AudioState = {
 
 export class AudioEngine {
   private audio = new Audio();
+  private volumeContext: AudioContext | null = null;
+  private volumeGain: GainNode | null = null;
   private trackName: string | null = null;
   private queue: AudioTrack[] = [];
   private queueIndex: number = -1;
@@ -22,6 +24,8 @@ export class AudioEngine {
   private originalQueue: AudioTrack[] = [];
 
   constructor() {
+    // The Web Audio graph needs CORS access to Tauri's asset URLs.
+    this.audio.crossOrigin = "anonymous";
     this.audio.addEventListener("ended", () => {
       void this.handleTrackEnded();
     });
@@ -65,9 +69,11 @@ export class AudioEngine {
     }
   }
 
-  updateTrackMetadata(updated: Track): void {
+  updateTrackMetadata(updated: Track, src?: string): void {
     const update = (track: AudioTrack) =>
-      track.id === updated.id ? { ...track, ...updated } : track;
+      track.id === updated.id
+        ? { ...track, ...updated, ...(src ? { src } : {}) }
+        : track;
     this.queue = this.queue.map(update);
     this.originalQueue = this.originalQueue.map(update);
     if (this.getCurrentTrack()?.id === updated.id) {
@@ -87,6 +93,9 @@ export class AudioEngine {
   }
 
   async play() {
+    if (this.volumeContext?.state === "suspended") {
+      await this.volumeContext.resume();
+    }
     await this.audio.play();
   }
 
@@ -158,7 +167,42 @@ export class AudioEngine {
   }
 
   setVolume(volume: number) {
-    this.audio.volume = Math.max(0, Math.min(1, volume));
+    if (!Number.isFinite(volume)) return;
+    const next = Math.max(0, Math.min(1, volume));
+    if (!this.volumeGain) {
+      this.audio.volume = next;
+      // iOS may accept media.volume without changing the audible level.
+      // iPadOS can also identify itself as a Mac when using desktop mode.
+      const isIOS =
+        typeof navigator !== "undefined" &&
+        (/iPad|iPhone|iPod/.test(navigator.userAgent) ||
+          (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1));
+      if (
+        (isIOS || Math.abs(this.audio.volume - next) > 0.001) &&
+        typeof AudioContext !== "undefined"
+      ) {
+        const context = new AudioContext();
+        try {
+          const gain = context.createGain();
+          const source = context.createMediaElementSource(this.audio);
+          gain.gain.value = next;
+          source.connect(gain);
+          gain.connect(context.destination);
+          this.volumeContext = context;
+          this.volumeGain = gain;
+          this.audio.volume = 1;
+        } catch {
+          void context.close();
+        }
+      }
+    }
+    if (this.volumeGain && this.volumeContext) {
+      this.volumeGain.gain.value = next;
+      if (this.volumeContext.state === "suspended")
+        void this.volumeContext.resume().catch(() => {});
+    }
+    // Some webviews do not emit volumechange for programmatic assignments.
+    this.audio.dispatchEvent(new Event("volumechange"));
   }
 
   setQueue(tracks: AudioTrack[], selectedId: string): void {
@@ -214,7 +258,7 @@ export class AudioEngine {
       currentTime: this.audio.currentTime,
       duration: Number.isFinite(this.audio.duration) ? this.audio.duration : 0,
       isMuted: this.audio.muted,
-      volume: this.audio.volume,
+      volume: this.volumeGain?.gain.value ?? this.audio.volume,
       trackName: this.trackName,
       repeatMode: this.repeatMode,
       isShuffle: this.isShuffle,

@@ -1,7 +1,7 @@
 [package]
 name = "tauri-app"
 version = "0.1.0"
-description = "A Tauri App"
+description = "aeris music"
 authors = ["you"]
 edition = "2024"
 
@@ -26,6 +26,24 @@ sha2 = "0.11.2"
 lofty = "0.25.5"
 tauri-plugin-dialog = "2"
 tauri-plugin-fs = "2"
+rusqlite = { version = "0.37", features = ["bundled"] }
+uuid = { version = "1", features = ["v4"] }
+axum = "0.8"
+axum-server = { version = "0.7", features = ["tls-rustls"] }
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "json"] }
+rcgen = "0.13"
+rustls = { version = "0.23", default-features = false, features = ["std", "aws_lc_rs", "tls12"] }
+qrcode = { version = "0.14", default-features = false, features = ["svg"] }
+base64 = "0.22"
+fs2 = "0.4"
+if-addrs = "0.14"
+libc = "0.2"
+tokio = { version = "1", features = ["net", "time", "sync", "rt-multi-thread"] }
+[target.'cfg(any(target_os = "ios", target_os = "android"))'.dependencies]
+tauri-plugin-barcode-scanner = "2"
+
+[target.'cfg(target_vendor = "apple")'.dependencies]
+security-framework = "3"
 
 
 # Read the optimization guideline for more details: https://tauri.app/concept/size/#cargo-configuration

@@ -5,7 +5,7 @@ import {
   type CSSProperties,
   type ReactNode,
 } from "react";
-import { AppIcon } from "./AppIcon";
+import { AppIcon } from "@/shared/ui/AppIcon";
 import s from "./MusicApp.module.scss";
 export function AppDialog({
   title,

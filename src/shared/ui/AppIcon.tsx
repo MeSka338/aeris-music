@@ -2,6 +2,7 @@ import type { IconName } from "@/shared/ui/Icon";
 import { Icon } from "@/shared/ui/Icon";
 export type AppIconName =
   | IconName
+  | "sync"
   | "expand"
   | "home"
   | "heart"
@@ -14,6 +15,7 @@ export type AppIconName =
   | "check"
   | "download";
 const paths: Partial<Record<AppIconName, string>> = {
+  sync: "M20 7a8 8 0 0 0-13-3L3 8m0-5v5h5m-4 9a8 8 0 0 0 13 3l4-4m0 5v-5h-5",
   expand: "M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5",
   home: "m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1Z",
   heart:

@@ -17,3 +17,15 @@ python3 -m pip install --target .tools/yt-dlp -r requirements-downloader.txt
 ```
 
 On macOS Apple Silicon, put the Deno executable at `.tools/deno/deno`. The app uses that project-local runtime when downloading from YouTube.
+
+## iOS development in Xcode
+
+Before building or running from Xcode, start the Tauri development session and keep it running:
+
+```sh
+pnpm tauri ios dev --open --host
+```
+
+Select the computer's Wi-Fi address when prompted. This command starts Vite, opens Xcode and provides the local Tauri service used by the **Build Rust Code** phase.
+
+If Xcode reports `failed to read .../.tauri/cli-options-server.json`, restart this development session before pressing Run again. Do not run a separate `tauri ios build` alongside an open dev session for this checkout; after a standalone build, restart `ios dev` to restore Xcode's connection.

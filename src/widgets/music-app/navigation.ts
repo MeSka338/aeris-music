@@ -1,4 +1,4 @@
-import type { AppIconName } from "./AppIcon";
+import type { AppIconName } from "@/shared/ui/AppIcon";
 export type Page = "home" | "library" | "downloads";
 export type Category = "all" | "favorites" | "playlists" | "albums" | "artists";
 export type View = { category: Category; group?: string };

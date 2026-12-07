@@ -14,6 +14,7 @@ type Props = {
   items: DownloadDraft[];
   isDownloading: boolean;
   isSaving: boolean;
+  saveBlocked?: boolean;
   destination: DownloadDestination;
   error: string | null;
   onChange: (item: DownloadDraft) => void;
@@ -30,6 +31,7 @@ export function DownloadQueueModal({
   items,
   isDownloading,
   isSaving,
+  saveBlocked = false,
   destination,
   error,
   onChange,
@@ -89,6 +91,11 @@ export function DownloadQueueModal({
           />
         ))}
       </ol>
+      {saveBlocked && (
+        <p className={s.queueHint} role="status">
+          Сохранение в медиатеку будет доступно после синхронизации.
+        </p>
+      )}
       <ErrorMessage message={error} />
       <ModalActions>
         <Button onClick={onClose} disabled={isSaving}>
@@ -96,7 +103,7 @@ export function DownloadQueueModal({
         </Button>
         <Button
           variant="primary"
-          disabled={busy || ready === 0}
+          disabled={busy || saveBlocked || ready === 0}
           onClick={onSave}
         >
           {isSaving ? "Сохранение…" : `${saveLabels[destination]} (${ready})`}
