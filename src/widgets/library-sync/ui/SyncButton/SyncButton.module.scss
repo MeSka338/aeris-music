@@ -1,3 +1,5 @@
+@use "../../../../shared/styles/breakpoints" as viewport;
+
 .button {
   order: 2;
   position: relative;
@@ -31,7 +33,7 @@
   color: var(--color-accent) !important;
   border-color: var(--color-accent);
 }
-@media (max-width: 760px) {
+@include viewport.down(md) {
   .button {
     margin-left: auto;
     width: 44px;

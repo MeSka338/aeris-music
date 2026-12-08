@@ -1,3 +1,5 @@
+@use "../../../../shared/styles/breakpoints" as viewport;
+
 .primaryButton,
 .dangerButton {
   display: inline-flex;
@@ -199,7 +201,7 @@
   margin: 0 0 16px;
 }
 
-@media (min-width: 761px) {
+@include viewport.up(md) {
   .trackText strong {
     font-size: 13px;
   }

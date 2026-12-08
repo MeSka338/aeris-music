@@ -120,3 +120,34 @@ pub fn confirm(r: &mut Repository, session: &str, peer: &str) -> Result<()> {
         Ok(())
     })
 }
+
+/// Cancellation checks and removal of journal/lock are one SQLite transaction.
+pub fn cancel(r: &mut Repository, session: &str, peer: &str) -> Result<()> {
+    r.transaction(|r| {
+        if is_applied(r, session)? {
+            return Err("Изменения уже применены. Продолжите подтверждение.".into());
+        }
+        let lock = r.get::<String>("sync_lock")?;
+        let pending = r.get::<crate::sync::Journal>("sync_journal")?;
+        if let Some(journal) = pending {
+            if journal.id != session || journal.peer.id != peer {
+                return Err("Другой сеанс уже использует библиотеку".into());
+            }
+            if journal.phase == "applied" {
+                return Err("Изменения уже применены. Продолжите подтверждение.".into());
+            }
+            if lock.as_deref().is_some_and(|id| id != session) {
+                return Err("Другой сеанс уже использует библиотеку".into());
+            }
+            r.remove("sync_journal")?;
+            if lock.as_deref() == Some(session) {
+                r.remove("sync_lock")?;
+            }
+        } else if lock.is_some() {
+            return Err(
+                "Сохранена блокировка без журнала. Необходимо восстановление сеанса.".into(),
+            );
+        }
+        Ok(())
+    })
+}

@@ -1,11 +1,10 @@
+@use "../../../../shared/styles/breakpoints" as viewport;
+
+@use "../../../../shared/styles/tokens";
+@use "../../../../shared/styles/mixins";
+
 .app {
-  --color-bg: #151617;
-  --color-panel: #1d1f20;
-  --color-raised: #292b2d;
-  --color-line: #343638;
-  --color-text: #f4f1ea;
-  --color-muted: #9c9d9a;
-  --color-accent: #e7bb78;
+  @include tokens.colors(tokens.$warm-colors);
   display: flex;
   flex-direction: column;
   height: 100dvh;
@@ -266,7 +265,7 @@
 
 .primaryButton {
   background: var(--color-accent);
-  color: #201b14 !important;
+  color: tokens.$on-warm-accent !important;
   flex: 1;
 }
 
@@ -399,9 +398,7 @@
 
 .trackText strong,
 .trackText small {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  @include mixins.truncate-text;
 }
 
 .trackText strong {
@@ -425,7 +422,7 @@
   height: 18px;
   border-radius: 4px 0 0;
   background: var(--color-accent);
-  color: #201b14;
+  color: tokens.$on-warm-accent;
 }
 
 .playingBadge::before {
@@ -451,7 +448,7 @@
 .checked {
   background: var(--color-accent);
   border-color: var(--color-accent);
-  color: #201b14;
+  color: tokens.$on-warm-accent;
 }
 
 .selectionToolbar,
@@ -493,9 +490,7 @@
 .groupCard strong {
   width: 100%;
   font-size: 14px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  @include mixins.truncate-text;
 }
 
 .groupCard small {
@@ -623,7 +618,7 @@
   height: 22px;
 }
 
-@media (max-width: 360px) {
+@include viewport.down(xs) {
   .content {
     padding-inline: 16px;
   }
@@ -702,7 +697,7 @@
   margin-left: auto;
 }
 
-@media (min-width: 761px) {
+@include viewport.up(md) {
   .app {
     display: grid;
     grid-template-columns: 220px minmax(0, 1fr);
@@ -898,9 +893,7 @@
 
   .desktopAlbum {
     display: block;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    @include mixins.truncate-text;
     text-align: left;
     color: var(--color-muted) !important;
     border: 0;
@@ -979,7 +972,7 @@
   }
 }
 
-@media (min-width: 761px) and (max-width: 1050px) {
+@include viewport.between(md, lg) {
   .app {
     grid-template-columns: 185px minmax(0, 1fr);
   }
@@ -1025,7 +1018,7 @@
   line-height: 1.6;
 }
 
-@media (min-width: 761px) {
+@include viewport.up(md) {
   .header {
     gap: 14px;
   }

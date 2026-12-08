@@ -45,6 +45,7 @@ async function mock(context, role) {
         },
       };
       let collections = { favorites: [], playlists: [] };
+      let collectionsRevision = 0;
       let state = {
         sessionId: "",
         sequence: 0,
@@ -100,10 +101,19 @@ async function mock(context, role) {
           }
           if (cmd === "get_tracks") return [];
           if (cmd === "initialize_collections" || cmd === "get_collections")
-            return structuredClone(collections);
+            return {
+              ...structuredClone(collections),
+              revision: collectionsRevision,
+            };
           if (cmd === "save_collections") {
+            if (args.expectedRevision !== collectionsRevision)
+              throw new Error("Библиотека изменилась. Обновите коллекции.");
             collections = args.collections;
-            return structuredClone(collections);
+            collectionsRevision++;
+            return {
+              ...structuredClone(collections),
+              revision: collectionsRevision,
+            };
           }
           if (cmd === "sync_get_state") return structuredClone(state);
           if (cmd === "sync_get_peers")

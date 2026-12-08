@@ -44,6 +44,101 @@ pub fn fixture(dir: &Path, id: &str, bytes: &[u8]) -> Snapshot {
     r.save().unwrap();
     snapshot_repo(&r).unwrap()
 }
+
+fn cancel_fixture(temp: &Temp) -> (String, crate::sync::Journal) {
+    let snapshot = fixture(&temp.0, "cancel-track", b"fixture");
+    let id = Uuid::new_v4().to_string();
+    let journal = crate::sync::Journal {
+        id: id.clone(),
+        peer: crate::sync::Peer {
+            id: "peer".into(),
+            name: "Peer".into(),
+            certificate: "".into(),
+            hosts: vec![],
+            port: 0,
+        },
+        local: snapshot.clone(),
+        remote: snapshot.clone(),
+        result: snapshot,
+        decisions: Default::default(),
+        phase: "prepared".into(),
+    };
+    {
+        let r = Repository::open(&temp.0).unwrap();
+        r.set("sync_journal", &journal).unwrap();
+        r.set("sync_lock", &id).unwrap();
+    }
+    (id, journal)
+}
+#[test]
+fn cancellation_is_atomic_when_removing_the_lock_fails() {
+    let temp = Temp::new();
+    let (id, _) = cancel_fixture(&temp);
+    let mut r = Repository::open(&temp.0).unwrap();
+    r.db.execute_batch("CREATE TEMP TRIGGER fail_cancel BEFORE DELETE ON settings WHEN OLD.key='sync_lock' BEGIN SELECT RAISE(ABORT, 'injected cancel failure'); END;").unwrap();
+    let result = cancel(&mut r, &id, "peer");
+    let journal = r.get::<crate::sync::Journal>("sync_journal").unwrap();
+    let lock = r.get::<String>("sync_lock").unwrap();
+    drop(r);
+    assert!(result.unwrap_err().contains("injected cancel failure"));
+    assert!(journal.is_some());
+    assert_eq!(lock, Some(id));
+}
+#[test]
+fn applied_marker_prevents_cancel_even_if_the_journal_phase_is_stale() {
+    let temp = Temp::new();
+    let (id, _) = cancel_fixture(&temp);
+    let mut r = Repository::open(&temp.0).unwrap();
+    r.set(&format!("applied/{id}"), &true).unwrap();
+    let result = cancel(&mut r, &id, "peer");
+    let journal = r.get::<crate::sync::Journal>("sync_journal").unwrap();
+    let lock = r.get::<String>("sync_lock").unwrap();
+    drop(r);
+    assert!(result.is_err());
+    assert!(journal.is_some());
+    assert_eq!(lock, Some(id));
+}
+#[test]
+fn only_the_matching_peer_can_cancel_and_orphan_locks_remain_protected() {
+    let temp = Temp::new();
+    let (id, _) = cancel_fixture(&temp);
+    let mut r = Repository::open(&temp.0).unwrap();
+    let wrong = cancel(&mut r, &id, "other");
+    let retained = r
+        .get::<crate::sync::Journal>("sync_journal")
+        .unwrap()
+        .is_some();
+    let correct = cancel(&mut r, &id, "peer");
+    let cleared = r.get::<String>("sync_lock").unwrap().is_none();
+    r.set("sync_lock", &"orphan").unwrap();
+    let orphan = cancel(&mut r, &id, "peer");
+    let orphan_retained = r.get::<String>("sync_lock").unwrap();
+    drop(r);
+    assert!(wrong.is_err());
+    assert!(retained);
+    assert!(correct.is_ok());
+    assert!(cleared);
+    assert!(orphan.is_err());
+    assert_eq!(orphan_retained.as_deref(), Some("orphan"));
+}
+#[test]
+fn oversized_space_requirement_fails_without_installing_a_sync_lock() {
+    let temp = Temp::new();
+    let r = Repository::open(&temp.0).unwrap();
+    let result = check_space(
+        &r,
+        &[Blob {
+            hash: "0".repeat(64),
+            size: u64::MAX,
+            extension: "mp3".into(),
+            kind: "music".into(),
+        }],
+    );
+    let lock = r.get::<String>("sync_lock").unwrap();
+    drop(r);
+    assert!(result.unwrap_err().contains("Слишком большой"));
+    assert!(lock.is_none());
+}
 #[test]
 fn json_migration_preserves_user_metadata_and_does_not_repeat() {
     let temp = Temp::new();

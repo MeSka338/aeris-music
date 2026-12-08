@@ -5,6 +5,7 @@ cd "$(dirname "$0")/.."
 audio_check_dir=$(mktemp -d "${TMPDIR:-/tmp}/aeris-audio-check.XXXXXX")
 audio_check_app="$audio_check_dir/AerisAudioCheck.app"
 mkdir -p "$audio_check_app"
+cp tests/fixtures/native-audio-contract.json "$audio_check_app/"
 audio_check_device=${AERIS_TEST_SIMULATOR:-booted}
 audio_check_bundle=org.aeris.native-audio-check
 trap 'xcrun simctl terminate "$audio_check_device" "$audio_check_bundle" >/dev/null 2>&1 || true; xcrun simctl uninstall "$audio_check_device" "$audio_check_bundle" >/dev/null 2>&1 || true; rm -rf "$audio_check_dir"' EXIT
@@ -17,6 +18,12 @@ cat > "$audio_check_app/Info.plist" <<'PLIST'
 <key>CFBundleName</key><string>AudioCheck</string>
 <key>CFBundleVersion</key><string>1</string>
 <key>CFBundlePackageType</key><string>APPL</string>
+<key>UIApplicationSceneManifest</key><dict>
+<key>UIApplicationSupportsMultipleScenes</key><false/>
+<key>UISceneConfigurations</key><dict><key>UIWindowSceneSessionRoleApplication</key><array><dict>
+<key>UISceneConfigurationName</key><string>Default</string>
+<key>UISceneDelegateClassName</key><string>AudioCheckScene</string>
+</dict></array></dict></dict>
 <key>UIBackgroundModes</key><array><string>audio</string></array>
 <key>CFBundleSupportedPlatforms</key><array><string>iPhoneSimulator</string></array>
 <key>UIDeviceFamily</key><array><integer>1</integer><integer>2</integer></array>

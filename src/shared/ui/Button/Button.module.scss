@@ -1,3 +1,5 @@
+@use "../../styles/tokens";
+
 .root {
   display: inline-flex;
   min-height: 36px;
@@ -96,11 +98,11 @@
 }
 
 .error {
-  background: #ffb1ac;
-  color: #171d20;
+  background: tokens.$error;
+  color: tokens.$on-error;
 
   &:hover:not(:disabled) {
-    background: color-mix(in srgb, #ffb1ac 85%, white);
+    background: color-mix(in srgb, tokens.$error 85%, white);
   }
 }
 

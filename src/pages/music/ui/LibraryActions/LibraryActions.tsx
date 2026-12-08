@@ -5,13 +5,8 @@ import { AppIcon } from "@/shared/ui/AppIcon";
 import { AppDialog } from "@/shared/ui/AppDialog";
 import type { useCollections } from "../../model/useCollections";
 import s from "./LibraryActions.module.scss";
-export type Sheet =
-  | { type: "actions"; track: Track }
-  | { type: "playlistTrack"; track: Track }
-  | { type: "playlistTracks"; ids: string[] }
-  | { type: "playlistForm"; id?: string; trackId?: string; trackIds?: string[] }
-  | { type: "delete"; ids: string[] }
-  | { type: "deletePlaylist"; id: string };
+import type { Sheet } from "../../model/types";
+export type { Sheet } from "../../model/types";
 type Props = {
   sheet: Sheet;
   locked?: boolean;

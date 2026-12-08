@@ -1,3 +1,5 @@
+@use "../../../../shared/styles/breakpoints" as viewport;
+
 .root {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(240px, 360px) minmax(0, 1fr);
@@ -9,7 +11,7 @@
   border-top: 1px solid var(--color-line);
   background: var(--color-panel);
 }
-@media (max-width: 760px) {
+@include viewport.down(md) {
   .root {
     grid-template-columns: minmax(0, 1fr) 44px;
     grid-template-rows: 44px 40px 16px;

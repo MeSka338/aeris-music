@@ -6,7 +6,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { invoke, isTauri } from "@tauri-apps/api/core";
+import { isTauri } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { syncApi } from "../../api/sync";
 import { emptySession, type Session } from "../types";
@@ -16,13 +16,21 @@ export function SyncProvider({ children }: { children: ReactNode }) {
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const inFlight = useRef(false);
+  const active = useRef(true);
+  const request = useRef(0);
   const accept = useCallback((next: Session) => {
-    if (next.sequence < latest.current.sequence) return;
+    if (!active.current || next.sequence < latest.current.sequence) return;
     latest.current = next;
     setSession(next);
   }, []);
   useEffect(() => {
-    if (!isTauri()) return;
+    active.current = true;
+    const deactivate = () => {
+      active.current = false;
+      ++request.current;
+      inFlight.current = false;
+    };
+    if (!isTauri()) return deactivate;
     let disposed = false;
     let remove: undefined | (() => void);
     void listen<Session>("sync-state", (event) => {
@@ -44,31 +52,56 @@ export function SyncProvider({ children }: { children: ReactNode }) {
         if (!disposed) setError(String(e));
       });
     const pause = () => {
-      if (document.hidden) void invoke("sync_pause").catch(() => {});
+      if (document.hidden) {
+        void syncApi.pause().catch((e) => {
+          if (!disposed) setError(String(e));
+        });
+      } else {
+        void syncApi
+          .state()
+          .then((state) => {
+            if (!disposed) accept(state);
+          })
+          .catch((e) => {
+            if (!disposed) setError(String(e));
+          });
+      }
     };
     document.addEventListener("visibilitychange", pause);
     return () => {
       disposed = true;
+      deactivate();
       remove?.();
       document.removeEventListener("visibilitychange", pause);
     };
   }, [accept]);
   const run = useCallback(
     async <T,>(action: () => Promise<T>): Promise<T | undefined> => {
-      if (inFlight.current) return;
+      if (!active.current || inFlight.current) return;
+      const current = ++request.current;
       inFlight.current = true;
       setPending(true);
       setError(null);
       try {
         const result = await action();
-        if (isTauri()) accept(await syncApi.state());
+        if (isTauri() && active.current && current === request.current) {
+          try {
+            const state = await syncApi.state();
+            if (current === request.current) accept(state);
+          } catch (e) {
+            if (active.current && current === request.current)
+              setError(String(e));
+          }
+        }
         return result;
       } catch (e) {
-        setError(String(e));
+        if (active.current && current === request.current) setError(String(e));
         return undefined;
       } finally {
-        inFlight.current = false;
-        setPending(false);
+        if (active.current && current === request.current) {
+          inFlight.current = false;
+          setPending(false);
+        }
       }
     },
     [accept],

@@ -1,3 +1,5 @@
+@use "../../../../shared/styles/breakpoints" as viewport;
+
 .root > h2 {
   font-size: 21px;
   line-height: 1.4;
@@ -26,6 +28,8 @@
   overflow-wrap: anywhere;
 }
 
-@media (max-width: 760px) {
-  .device { flex-wrap: wrap; }
+@include viewport.down(md) {
+  .device {
+    flex-wrap: wrap;
+  }
 }

@@ -1,11 +1,12 @@
 use super::protocol::*;
-use crate::repository::{Repository, Result};
+use crate::repository::Result;
 use crate::sync::model::{Plan, Snapshot};
 use crate::sync::{Journal, Peer, Shared, discovery, merge, save_peer, secrets, storage, update};
+use crate::sync::{io::with_repository, session};
 use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
 use serde::de::DeserializeOwned;
 use serde_json::Value;
-use std::{net::ToSocketAddrs, path::PathBuf, time::Duration};
+use std::{path::PathBuf, time::Duration};
 use uuid::Uuid;
 
 #[derive(Clone)]
@@ -48,7 +49,7 @@ async fn make_link(peer: Peer, device_id: String, token: String) -> Result<Link>
     let mut last =
         "Компьютер не найден. Подготовьте соединение или отсканируйте новый QR-код.".to_string();
     for host in &peer.hosts {
-        let addresses = match (host.as_str(), peer.port).to_socket_addrs() {
+        let addresses = match tokio::net::lookup_host((host.as_str(), peer.port)).await {
             Ok(v) => v.collect::<Vec<_>>(),
             Err(_) => continue,
         };
@@ -105,10 +106,7 @@ pub async fn connect(
     qr: Option<String>,
     peer_id: Option<String>,
 ) -> Result<()> {
-    let (device_id, name) = {
-        let r = Repository::open(&dir)?;
-        storage::device(&r)?
-    };
+    let (device_id, name) = with_repository(&dir, |r| storage::device(r)).await?;
     let link = if let Some(qr) = qr {
         let raw = qr
             .strip_prefix("aero-sync:")
@@ -170,20 +168,25 @@ pub async fn connect(
             }
         }
         let link = paired.ok_or_else(|| last.unwrap_or("Компьютер не найден".into()))?;
-        secrets::set(&format!("peer/{}", link.peer.id), &link.token)?;
-        let r = Repository::open(&dir)?;
-        save_peer(&r, &link.peer)?;
+        let peer = link.peer.clone();
+        let token = link.token.clone();
+        with_repository(&dir, move |r| {
+            secrets::set(&format!("peer/{}", peer.id), &token)?;
+            save_peer(r, &peer)
+        })
+        .await?;
         link
     } else {
         let id = peer_id.ok_or("Выберите компьютер")?;
-        let mut peer = {
-            let r = Repository::open(&dir)?;
+        let lookup = id.clone();
+        let mut peer = with_repository(&dir, move |r| {
             let peers: Vec<Peer> = r.get("sync_peers")?.unwrap_or_default();
             peers
                 .into_iter()
-                .find(|p| p.id == id)
-                .ok_or("Устройство не связано")?
-        };
+                .find(|p| p.id == lookup)
+                .ok_or_else(|| "Устройство не связано".into())
+        })
+        .await?;
         update(&app, &s, |v| {
             v.stage = "discovering".into();
         });
@@ -195,41 +198,35 @@ pub async fn connect(
             peer.hosts = vec![endpoint.host];
             peer.port = endpoint.port;
         }
-        make_link(
-            peer,
-            device_id.clone(),
+        let token = crate::blocking::run(move || {
             secrets::get(&format!("peer/{id}"))?
-                .ok_or("Ключ сопряжения отсутствует. Отсканируйте QR-код заново.")?,
-        )
-        .await?
+                .ok_or_else(|| "Ключ сопряжения отсутствует. Отсканируйте QR-код заново.".into())
+        })
+        .await?;
+        make_link(peer, device_id.clone(), token).await?
     };
-    let pending = {
-        let r = Repository::open(&dir)?;
-        r.get::<Journal>("sync_journal")?
-    };
-    {
-        let mut rt = s.inner.lock().map_err(|_| "Сеанс недоступен")?;
-        rt.link = Some(link.clone());
+    session::check_cancelled(&s)?;
+    let pending = with_repository(&dir, |r| r.get::<Journal>("sync_journal")).await?;
+    if pending.as_ref().is_some_and(|j| j.peer.id != link.peer.id) {
+        return Err("Продолжите или отмените сеанс с предыдущим устройством".into());
     }
-    if let Some(j) = pending.as_ref() {
-        if j.peer.id != link.peer.id {
-            return Err("Продолжите или отмените сеанс с предыдущим устройством".into());
-        }
-        if j.phase != "review" {
-            update(&app, &s, |v| {
-                v.session_id = j.id.clone();
-                v.stage = "interrupted".into();
-                v.role = "client".into();
-                v.peer_name = Some(link.peer.name);
-                v.plan = Some(Plan {
-                    result: j.result.clone(),
-                    ..Default::default()
-                });
-                v.message = Some("Можно продолжить сохранённую передачу".into());
-                v.locked = true;
+    if let Some(j) = pending.as_ref()
+        && j.phase != "review"
+    {
+        session::install_link(&s, pending.as_ref(), link.clone())?;
+        update(&app, &s, |v| {
+            v.session_id = j.id.clone();
+            v.stage = "interrupted".into();
+            v.role = "client".into();
+            v.peer_name = Some(link.peer.name);
+            v.plan = Some(Plan {
+                result: j.result.clone(),
+                ..Default::default()
             });
-            return Ok(());
-        }
+            v.message = Some("Можно продолжить сохранённую передачу".into());
+            v.locked = true;
+        });
+        return Ok(());
     }
     update(&app, &s, |v| {
         v.stage = "preparing".into();
@@ -240,29 +237,37 @@ pub async fn connect(
     if remote.device_id != link.peer.id {
         return Err("Ответ пришёл от другого устройства. Выполните сопряжение заново.".into());
     }
-    let local = storage::snapshot(&dir)?;
-    let r = Repository::open(&dir)?;
-    let base = r.get::<Snapshot>(&format!("baseline/{}", link.peer.id))?;
-    let reusable = pending
-        .as_ref()
-        .filter(|j| j.phase == "review" && j.local == local && j.remote == remote);
-    let decisions = reusable.map(|j| j.decisions.clone()).unwrap_or_default();
-    let plan = merge::plan(&local, &remote, base.as_ref(), &decisions)?;
-    let id = reusable
-        .map(|j| j.id.clone())
-        .unwrap_or_else(|| Uuid::new_v4().to_string());
-    let j = Journal {
-        id: id.clone(),
-        peer: link.peer.clone(),
-        local,
-        remote,
-        decisions,
-        result: plan.result.clone(),
-        phase: "review".into(),
-    };
-    r.set("sync_journal", &j)?;
-    save_peer(&r, &link.peer)?;
-    drop(r);
+    session::check_cancelled(&s)?;
+    let local_dir = dir.clone();
+    let local = crate::blocking::run(move || storage::snapshot(&local_dir)).await?;
+    let peer = link.peer.clone();
+    let plan = with_repository(&dir, move |r| {
+        let base = r.get::<Snapshot>(&format!("baseline/{}", peer.id))?;
+        let reusable = pending
+            .as_ref()
+            .filter(|j| j.phase == "review" && j.local == local && j.remote == remote);
+        let decisions = reusable.map(|j| j.decisions.clone()).unwrap_or_default();
+        let plan = merge::plan(&local, &remote, base.as_ref(), &decisions)?;
+        let id = reusable
+            .map(|j| j.id.clone())
+            .unwrap_or_else(|| Uuid::new_v4().to_string());
+        let j = Journal {
+            id: id.clone(),
+            peer,
+            local,
+            remote,
+            decisions,
+            result: plan.result.clone(),
+            phase: "review".into(),
+        };
+        r.set("sync_journal", &j)?;
+        save_peer(r, &j.peer)?;
+        Ok((id, plan))
+    })
+    .await?;
+    let (id, plan) = plan;
+    session::check_cancelled(&s)?;
+    session::install_link(&s, None, link.clone())?;
     update(&app, &s, |v| {
         v.session_id = id;
         v.role = "client".into();

@@ -1,3 +1,5 @@
+@use "../../../../shared/styles/breakpoints" as viewport;
+
 .sectionHeading {
   display: flex;
   align-items: center;
@@ -69,7 +71,7 @@
   min-width: 0;
 }
 
-@media (max-width: 760px) {
+@include viewport.down(md) {
   .versions {
     grid-template-columns: 1fr;
   }

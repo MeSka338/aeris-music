@@ -6,7 +6,7 @@ import {
   type View,
   type Category,
 } from "../../model/navigation";
-import type { Playlist } from "../../model/useCollections";
+import type { Playlist } from "../../model/types";
 import s from "./DesktopNavigation.module.scss";
 type Props = {
   page: Page;

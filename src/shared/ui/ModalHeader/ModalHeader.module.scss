@@ -1,3 +1,5 @@
+@use "../../styles/breakpoints" as viewport;
+
 .header {
   display: flex;
   align-items: flex-start;
@@ -17,7 +19,7 @@
     flex-shrink: 0;
   }
 }
-@media (max-width: 560px) {
+@include viewport.down(sm) {
   .header h2 {
     font-size: 20px;
   }
@@ -33,7 +35,7 @@
   font-size: 9px;
   letter-spacing: 1.6px;
 }
-@media (max-height: 500px) {
+@include viewport.height-down(short) {
   .header {
     margin-bottom: 8px;
     h2 {

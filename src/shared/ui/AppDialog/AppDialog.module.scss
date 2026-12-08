@@ -1,3 +1,5 @@
+@use "../../styles/breakpoints" as viewport;
+
 .iconButton {
   display: inline-flex;
   align-items: center;
@@ -86,7 +88,7 @@
   }
 }
 
-@media (min-width: 761px) {
+@include viewport.up(md) {
   .sheet {
     inset: 0;
     margin: auto;

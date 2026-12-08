@@ -1,3 +1,7 @@
+@use "../../../../shared/styles/breakpoints" as viewport;
+
+@use "../../../../shared/styles/mixins";
+
 .root {
   display: grid;
   grid-template-columns: 56px minmax(0, 1fr);
@@ -26,12 +30,10 @@
   min-width: 0;
   gap: 8px;
   p {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    @include mixins.truncate-text;
   }
 }
-@media (max-width: 760px) {
+@include viewport.down(md) {
   .root {
     grid-column: 1;
     grid-row: 1;

@@ -1,10 +1,14 @@
 #[cfg(mobile)]
 use tauri::Manager;
+mod blocking;
 mod downloader;
 mod library;
 mod metadata;
 #[cfg(target_os = "ios")]
 mod native_audio;
+#[cfg(all(test, not(target_os = "ios")))]
+#[path = "native_audio/contract.rs"]
+mod native_audio_contract;
 mod repository;
 mod selected_file;
 mod sync;
