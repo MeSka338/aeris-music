@@ -1,3 +1,5 @@
+@use "../../../../shared/styles/breakpoints" as viewport;
+
 .panel {
   width: min(940px, 100%);
 }
@@ -155,7 +157,7 @@
   margin: 12px 0;
 }
 
-@media (max-width: 760px) {
+@include viewport.down(md) {
   .header h1 {
     font-size: 22px;
   }

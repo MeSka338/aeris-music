@@ -1,14 +1,17 @@
+mod process;
 use crate::{
     library::{self, Track, UpdateTrackMetadata},
     metadata::read_metadata,
 };
+#[cfg(test)]
+use process::parse_progress;
+use process::{error_details, run_download};
 use serde::Serialize;
 use serde_json::Value;
 use std::{
     fs,
-    io::{BufRead, BufReader, Read},
     path::{Path, PathBuf},
-    process::{Command, Stdio},
+    process::Command,
 };
 use tauri::{Emitter, Manager};
 
@@ -48,11 +51,7 @@ pub async fn download_youtube(
     url: String,
     cookies_browser: Option<String>,
 ) -> Result<YoutubeDownloadResult, String> {
-    tauri::async_runtime::spawn_blocking(move || {
-        download_playlist(app, session_id, url, cookies_browser)
-    })
-    .await
-    .map_err(|error| error.to_string())?
+    crate::blocking::run(move || download_playlist(app, session_id, url, cookies_browser)).await
 }
 
 fn downloader(cookies_browser: Option<&str>) -> Result<Command, String> {
@@ -296,94 +295,6 @@ fn playlist_items(info: &Value, source_url: &str) -> Result<Vec<DownloadItem>, S
         .collect())
 }
 
-// Drain both pipes concurrently: a large playlist/process output must never block a child.
-fn run_download(command: &mut Command, mut progress: impl FnMut(f64)) -> Result<PathBuf, String> {
-    let mut child = command
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .spawn()
-        .map_err(|e| format!("Не удалось запустить yt-dlp: {e}"))?;
-    let stdout = child.stdout.take().ok_or("Нет вывода загрузчика")?;
-    let stderr = child.stderr.take().ok_or("Нет вывода ошибок загрузчика")?;
-    let (sender, receiver) = std::sync::mpsc::channel();
-    let streams: Vec<(bool, Box<dyn Read + Send>)> =
-        vec![(true, Box::new(stdout)), (false, Box::new(stderr))];
-    let readers = streams
-        .into_iter()
-        .map(|(is_stdout, stream)| {
-            let sender = sender.clone();
-            std::thread::spawn(move || {
-                for line in BufReader::new(stream).lines() {
-                    if sender.send((is_stdout, line)).is_err() {
-                        break;
-                    }
-                }
-            })
-        })
-        .collect::<Vec<_>>();
-    drop(sender);
-    let mut errors = Vec::new();
-    let mut completed_path = None;
-    for (is_stdout, line) in receiver {
-        match line {
-            Ok(line) => {
-                if let Some(percent) = parse_progress(&line) {
-                    progress(percent);
-                } else if is_stdout {
-                    let path = PathBuf::from(line.trim());
-                    if path.is_file() {
-                        completed_path = Some(path);
-                    }
-                } else {
-                    errors.push(line);
-                    if errors.len() > 8 {
-                        errors.remove(0);
-                    }
-                }
-            }
-            Err(error) => errors.push(error.to_string()),
-        }
-    }
-    let status = child.wait().map_err(|e| e.to_string())?;
-    for reader in readers {
-        reader
-            .join()
-            .map_err(|_| "Не удалось прочитать вывод загрузчика")?;
-    }
-    if !status.success() {
-        return Err(error_details(&errors.join("\n")));
-    }
-    completed_path.ok_or_else(|| error_details(&errors.join("\n")))
-}
-
-fn parse_progress(line: &str) -> Option<f64> {
-    let percent = line
-        .trim()
-        .strip_prefix("progress:")?
-        .trim()
-        .trim_end_matches('%')
-        .parse::<f64>()
-        .ok()?;
-    percent.is_finite().then(|| percent.clamp(0.0, 100.0))
-}
-
-fn error_details(stderr: &str) -> String {
-    let details = stderr
-        .lines()
-        .rev()
-        .take(6)
-        .collect::<Vec<_>>()
-        .into_iter()
-        .rev()
-        .collect::<Vec<_>>()
-        .join("\n");
-    if details.trim().is_empty() {
-        "Не удалось скачать аудио с YouTube или SoundCloud".into()
-    } else {
-        details
-    }
-}
-
 fn validate_id(id: &str) -> Result<(), String> {
     if id.is_empty() || !id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-') {
         return Err("Неверный идентификатор загрузки".into());
@@ -411,7 +322,7 @@ pub async fn save_youtube_track(
     destination: String,
     folder_path: Option<String>,
 ) -> Result<Option<Track>, String> {
-    tauri::async_runtime::spawn_blocking(move || {
+    crate::blocking::run(move || {
         validate_id(&item_id)?;
         if metadata.title.trim().is_empty() {
             return Err("Введите название трека".into());
@@ -470,7 +381,7 @@ pub async fn save_youtube_track(
             None
         };
         let track = if destination != "folder" {
-            match library::import_track(app, source.to_string_lossy().to_string()) {
+            match library::import_selected(&app, &source.to_string_lossy()) {
                 Ok(track) => Some(track),
                 Err(error) => {
                     if let Some(path) = folder_file {
@@ -489,24 +400,26 @@ pub async fn save_youtube_track(
         Ok(track)
     })
     .await
-    .map_err(|e| e.to_string())?
 }
 
 #[tauri::command]
-pub fn discard_youtube_download(
+pub async fn discard_youtube_download(
     app: tauri::AppHandle,
     session_id: String,
     item_id: Option<String>,
 ) -> Result<(), String> {
-    let mut dir = session_dir(&app, &session_id)?;
-    if let Some(id) = item_id {
-        validate_id(&id)?;
-        dir = dir.join(id);
-    }
-    if dir.exists() {
-        fs::remove_dir_all(dir).map_err(|e| e.to_string())?;
-    }
-    Ok(())
+    crate::blocking::run(move || {
+        let mut dir = session_dir(&app, &session_id)?;
+        if let Some(id) = item_id {
+            validate_id(&id)?;
+            dir = dir.join(id);
+        }
+        if dir.exists() {
+            fs::remove_dir_all(dir).map_err(|e| e.to_string())?;
+        }
+        Ok(())
+    })
+    .await
 }
 
 fn is_soundcloud_url(url: &str) -> bool {

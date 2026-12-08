@@ -1,3 +1,5 @@
+@use "../../styles/breakpoints" as viewport;
+
 .backdrop {
   position: fixed;
   z-index: 1000;
@@ -16,7 +18,7 @@
   background: var(--color-panel);
   color: var(--color-text);
 }
-@media (max-width: 560px) {
+@include viewport.down(sm) {
   .backdrop {
     padding: 12px;
   }
@@ -25,7 +27,7 @@
   }
 }
 
-@media (max-width: 760px) {
+@include viewport.down(md) {
   .backdrop {
     padding: 0;
     align-items: stretch;

@@ -1,221 +1,65 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import {
-  type Track,
-  getTrackUrl,
-  TrackCover,
-  audioEngine,
-  useAudioState,
-  filterTracks,
-  useMusicLibrary,
-} from "@/entities/track";
-
+import { type Track, TrackCover } from "@/entities/track";
+import { useMusicPageModel } from "../../model/useMusicPageModel";
 import { AddMusicModal } from "@/features/music-import";
 import { EditTrackModal } from "@/features/edit-track";
 import { AppIcon } from "@/shared/ui/AppIcon";
 import { Alert } from "@/shared/ui/Alert";
 import { EmptyState } from "@/shared/ui/EmptyState";
-import { LibraryActions, type Sheet } from "../LibraryActions";
+import { LibraryActions } from "../LibraryActions";
 import { AppPlayer } from "../AppPlayer";
 import { SyncButton } from "@/widgets/library-sync";
-import { useSyncSession } from "@/entities/sync-session";
-import { useCollections } from "../../model/useCollections";
 import { DesktopNavigation } from "../DesktopNavigation";
-import {
-  categories,
-  pages,
-  type Page,
-  type Category,
-  type View,
-} from "../../model/navigation";
+import { categories, pages } from "../../model/navigation";
 import { formatTime } from "@/shared/lib/format";
-import { useTrackSelection } from "@/features/select-tracks";
 import s from "./MusicPage.module.scss";
 
 export function MusicPage() {
-  const library = useMusicLibrary();
-  const { session: syncSession } = useSyncSession();
-  const collections = useCollections();
-  const audio = useAudioState();
-  const [page, setPage] = useState<Page>("library");
-  const [view, setView] = useState<View>({ category: "all" });
-  const [query, setQuery] = useState("");
-  const [searchOpen, setSearchOpen] = useState(false);
-  const [sheet, setSheet] = useState<Sheet | null>(null);
-  const [playlistName, setPlaylistName] = useState("");
-  const [importOpen, setImportOpen] = useState(false);
-  const [editing, setEditing] = useState<Track | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-  const playingRequest = useRef(false);
-  const content = useRef<HTMLElement>(null);
-  const searchInput = useRef<HTMLInputElement>(null);
-  const [actionAnchor, setActionAnchor] = useState<HTMLElement | null>(null);
-  const scrollPositions = useRef(new Map<string, number>());
-  const positionKey = `${page}:${view.category}:${view.group || ""}`;
-  useLayoutEffect(() => {
-    const element = content.current;
-    if (!element) return;
-    element.scrollTop = scrollPositions.current.get(positionKey) || 0;
-  }, [positionKey]);
-  useEffect(() => {
-    if (searchOpen) searchInput.current?.focus();
-  }, [searchOpen]);
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (
-        event.defaultPrevented ||
-        document.querySelector('dialog[open], [role="dialog"]')
-      )
-        return;
-      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
-        event.preventDefault();
-        setSearchOpen(true);
-        searchInput.current?.focus();
-      }
-      if (
-        event.code !== "Space" ||
-        event.repeat ||
-        event.ctrlKey ||
-        event.metaKey ||
-        event.altKey
-      )
-        return;
-      const target = event.target as HTMLElement;
-      if (
-        target.closest(
-          'input, textarea, select, button, a, [contenteditable="true"]',
-        )
-      )
-        return;
-      if (!audioEngine.getCurrentTrack()) return;
-      event.preventDefault();
-      if (audioEngine.getState().isPlaying) audioEngine.pause();
-      else
-        void audioEngine
-          .play()
-          .catch(() =>
-            setError(
-              "Не удалось воспроизвести трек. Проверьте доступность файла.",
-            ),
-          );
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  });
-  const navigate = (next: Page) => {
-    setPage(next);
-    setQuery("");
-    setSearchOpen(false);
-    selection.reset();
-    setView({ category: "all" });
-  };
-  const openCategory = (category: Category, group?: string) => {
-    setPage("library");
-    setView({ category, group });
-    setQuery("");
-    selection.reset();
-  };
-  const playlist = collections.playlists.find((item) => item.id === view.group);
-  const currentId = audioEngine.getCurrentTrack()?.id;
-  let tracks = library.tracks;
-  if (view.category === "favorites")
-    tracks = tracks.filter((t) => collections.favorites.includes(t.id));
-  if (view.category === "playlists" && view.group)
-    tracks = (playlist?.trackIds || []).flatMap((id) =>
-      library.tracks.filter((t) => t.id === id),
-    );
-  if (view.category === "albums" && view.group)
-    tracks = tracks.filter((t) => (t.album || "Без альбома") === view.group);
-  if (view.category === "artists" && view.group)
-    tracks = tracks.filter(
-      (t) => (t.artist || "Неизвестный исполнитель") === view.group,
-    );
-  tracks = filterTracks(tracks, query);
-  const selection = useTrackSelection(tracks.map((track) => track.id));
-  const selected = selection.selectedIds;
-  const selectionMode = selection.isSelectionMode;
-  const allSelected =
-    tracks.length > 0 && tracks.every((track) => selected.has(track.id));
-  const grouped =
-    page === "library" &&
-    !view.group &&
-    ["playlists", "albums", "artists"].includes(view.category);
-  const groups = useMemo(() => {
-    if (!grouped) return [];
-    if (view.category === "playlists") {
-      const byId = new Map(library.tracks.map((track) => [track.id, track]));
-      return collections.playlists.map((p) => ({
-        id: p.id,
-        name: p.name,
-        tracks: p.trackIds.flatMap((id) => {
-          const track = byId.get(id);
-          return track ? [track] : [];
-        }),
-      }));
-    }
-    const byName = new Map<string, Track[]>();
-    for (const track of library.tracks) {
-      const name =
-        view.category === "albums"
-          ? track.album || "Без альбома"
-          : track.artist || "Неизвестный исполнитель";
-      const items = byName.get(name) || [];
-      items.push(track);
-      byName.set(name, items);
-    }
-    return [...byName.entries()]
-      .sort(([a], [b]) => a.localeCompare(b, "ru"))
-      .map(([name, tracks]) => ({ id: name, name, tracks }));
-  }, [grouped, view.category, library.tracks, collections.playlists]);
-  const filteredGroups = groups.filter((g) =>
-    g.name.toLocaleLowerCase().includes(query.toLocaleLowerCase().trim()),
-  );
-  const title = view.group
-    ? view.category === "playlists"
-      ? playlist?.name || "Плейлист"
-      : view.group
-    : categories.find((c) => c.id === view.category)?.label || "Медиатека";
-  const play = async (track: Track) => {
-    if (playingRequest.current) return;
-    playingRequest.current = true;
-    setError(null);
-    try {
-      if (currentId === track.id) {
-        if (audio.isPlaying) audioEngine.pause();
-        else await audioEngine.play();
-      } else {
-        const playable = audioEngine.usesNativeAudio
-          ? tracks.map((track) => ({ ...track, src: "" }))
-          : await Promise.all(
-              tracks.map(async (track) => ({
-                ...track,
-                src: await getTrackUrl(track),
-              })),
-            );
-        audioEngine.setQueue(playable, track.id);
-        await audioEngine.playTrack(track.id);
-      }
-    } catch {
-      setError("Не удалось воспроизвести трек. Проверьте доступность файла.");
-    } finally {
-      playingRequest.current = false;
-    }
-  };
-  const playlistForm = (id?: string, trackId?: string, trackIds?: string[]) => {
-    setPlaylistName(collections.playlists.find((p) => p.id === id)?.name || "");
-    setSheet({ type: "playlistForm", id, trackId, trackIds });
-  };
-  const remove = async (ids: string[]) => {
-    setBusy(true);
-    try {
-      const removed = await library.removeTracks(ids);
-      await collections.removeTracks(removed);
-      selection.removeIds(removed);
-      setSheet(null);
-    } finally {
-      setBusy(false);
-    }
-  };
+  const {
+    library,
+    syncSession,
+    collections,
+    audio,
+    page,
+    view,
+    query,
+    setQuery,
+    searchOpen,
+    setSearchOpen,
+    sheet,
+    setSheet,
+    playlistName,
+    setPlaylistName,
+    importOpen,
+    setImportOpen,
+    editing,
+    setEditing,
+    error,
+    setError,
+    busy,
+    content,
+    searchInput,
+    actionAnchor,
+    setActionAnchor,
+    rememberScroll,
+    acceptTrackUpdate,
+    navigate,
+    openCategory,
+    currentId,
+    tracks,
+    selection,
+    selected,
+    selectionMode,
+    allSelected,
+    grouped,
+    groups,
+    filteredGroups,
+    title,
+    play,
+    playlistForm,
+    remove,
+    categoryCounts,
+    openPlayerActions,
+  } = useMusicPageModel();
   const row = (track: Track) => (
     <li
       key={track.id}
@@ -364,12 +208,7 @@ export function MusicPage() {
       <main
         ref={content}
         className={s.content}
-        onScroll={(event) =>
-          scrollPositions.current.set(
-            positionKey,
-            event.currentTarget.scrollTop,
-          )
-        }
+        onScroll={(event) => rememberScroll(event.currentTarget.scrollTop)}
       >
         {syncSession.locked && (
           <Alert variant="info" className={s.syncNotice}>
@@ -421,21 +260,7 @@ export function MusicPage() {
                   <button key={c.id} onClick={() => openCategory(c.id)}>
                     <AppIcon name={c.icon} />
                     <span>{c.label}</span>
-                    <small>
-                      {c.id === "favorites"
-                        ? library.tracks.filter((t) =>
-                            collections.favorites.includes(t.id),
-                          ).length
-                        : c.id === "playlists"
-                          ? collections.playlists.length
-                          : new Set(
-                              library.tracks.map((t) =>
-                                c.id === "albums"
-                                  ? t.album || "Без альбома"
-                                  : t.artist || "Неизвестный исполнитель",
-                              ),
-                            ).size}
-                    </small>
+                    <small>{categoryCounts[c.id]}</small>
                   </button>
                 ))}
               </div>
@@ -640,13 +465,7 @@ export function MusicPage() {
         <AppPlayer
           favorites={collections.favorites}
           onFavorite={collections.toggleFavorite}
-          onActions={(id, anchor) => {
-            setActionAnchor(anchor || null);
-            const track =
-              library.tracks.find((t) => t.id === id) ||
-              audioEngine.getCurrentTrack();
-            if (track) setSheet({ type: "actions", track });
-          }}
+          onActions={openPlayerActions}
           onError={setError}
         />
       </footer>
@@ -661,10 +480,7 @@ export function MusicPage() {
           key={editing.id}
           track={editing}
           onClose={() => setEditing(null)}
-          onUpdated={(track) => {
-            library.updateTrack(track);
-            setEditing(null);
-          }}
+          onUpdated={acceptTrackUpdate}
         />
       )}
       {sheet && (

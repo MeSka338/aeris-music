@@ -1,0 +1,6 @@
+// Keep selectors, sizing and responsive layout with the owning component.
+@mixin truncate-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

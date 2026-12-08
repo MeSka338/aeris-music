@@ -1,58 +1,41 @@
-import { useEffect, useRef, useState } from "react";
-import { invoke, isTauri } from "@tauri-apps/api/core";
-import { listen } from "@tauri-apps/api/event";
-export type Playlist = { id: string; name: string; trackIds: string[] };
-type Collections = { favorites: string[]; playlists: Playlist[] };
-// Preserve the existing storage key so mobile collections also appear on desktop.
-const key = "aero.mobile.collections.v1";
-function read(): Collections {
-  try {
-    const data = JSON.parse(localStorage.getItem(key) || "null");
-    if (
-      !data ||
-      !Array.isArray(data.favorites) ||
-      !Array.isArray(data.playlists)
-    )
-      return { favorites: [], playlists: [] };
-    return {
-      favorites: data.favorites.filter((id: unknown) => typeof id === "string"),
-      playlists: data.playlists
-        .filter(
-          (p: Playlist) =>
-            p &&
-            typeof p.id === "string" &&
-            typeof p.name === "string" &&
-            Array.isArray(p.trackIds),
-        )
-        .map((p: Playlist) => ({
-          ...p,
-          trackIds: p.trackIds.filter((id) => typeof id === "string"),
-        })),
-    };
-  } catch {
-    return { favorites: [], playlists: [] };
-  }
-}
+import { useCallback, useEffect, useRef, useState } from "react";
+import { collectionsApi } from "../api/collections";
+import type { Collections, CollectionsSnapshot } from "./types";
+export type { Playlist } from "./types";
+
 export function useCollections() {
-  const [data, setData] = useState<Collections>(read);
+  const [data, setData] = useState<Collections>(collectionsApi.read);
   const latest = useRef(data);
+  const revision = useRef<number | null>(null);
+  const active = useRef(true);
   const [error, setError] = useState<string | null>(null);
   const ready = useRef<Promise<void>>(Promise.resolve());
-  const [isLoading, setLoading] = useState(isTauri());
+  const [isLoading, setLoading] = useState(collectionsApi.isNative());
+  const accept = useCallback((next: CollectionsSnapshot) => {
+    if (!active.current) return;
+    if (
+      next.revision !== null &&
+      revision.current !== null &&
+      next.revision < revision.current
+    )
+      return;
+    revision.current = next.revision;
+    latest.current = next.collections;
+    setData(next.collections);
+    setError(null);
+  }, []);
   useEffect(() => {
-    if (!isTauri()) return;
+    active.current = true;
+    if (!collectionsApi.isNative())
+      return () => {
+        active.current = false;
+      };
     let disposed = false;
-    const accept = (next: Collections) => {
-      latest.current = next;
-      if (!disposed) {
-        setData(next);
-        setError(null);
-      }
-    };
-    ready.current = invoke<Collections>("initialize_collections", {
-      legacy: read(),
-    })
-      .then(accept)
+    ready.current = collectionsApi
+      .initialize()
+      .then((next) => {
+        if (!disposed) accept(next);
+      })
       .catch((error) => {
         if (!disposed) setError(String(error));
         throw error;
@@ -67,20 +50,27 @@ export function useCollections() {
         .catch(() => {})
         .then(async () => {
           try {
-            accept(await invoke<Collections>("get_collections"));
+            await ready.current;
+            if (disposed) return;
+            const next = await collectionsApi.get();
+            if (!disposed) accept(next);
           } catch (e) {
             if (!disposed) setError(String(e));
           }
         });
     };
-    const unlisten = listen("library-changed", refresh);
+    const unlisten = collectionsApi.listen(refresh);
+    void unlisten.catch((e) => {
+      if (!disposed) setError(String(e));
+    });
     window.addEventListener("aero-library-refresh", refresh);
     return () => {
       disposed = true;
+      active.current = false;
       window.removeEventListener("aero-library-refresh", refresh);
       void unlisten.then((fn) => fn()).catch(() => {});
     };
-  }, []);
+  }, [accept]);
   const tail = useRef<Promise<unknown>>(Promise.resolve());
   const update = (
     change: (previous: Collections) => Collections,
@@ -90,20 +80,20 @@ export function useCollections() {
       .then(async () => {
         try {
           await ready.current;
+          if (!active.current) return false;
           const next = change(latest.current);
-          const saved = isTauri()
-            ? await invoke<Collections>("save_collections", {
-                collections: next,
-                expectedRevision: null,
-              })
-            : next;
-          if (!isTauri()) localStorage.setItem(key, JSON.stringify(saved));
-          latest.current = saved;
-          setData(saved);
-          setError(null);
+          const saved = await collectionsApi.save(next, revision.current);
+          accept(saved);
           return true;
         } catch (error) {
-          setError(String(error));
+          if (active.current && collectionsApi.isNative()) {
+            try {
+              accept(await collectionsApi.get());
+            } catch {
+              /* Preserve the original failure. */
+            }
+          }
+          if (active.current) setError(String(error));
           return false;
         }
       });

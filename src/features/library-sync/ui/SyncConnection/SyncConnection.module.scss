@@ -1,3 +1,5 @@
+@use "../../../../shared/styles/breakpoints" as viewport;
+
 .start {
   display: flex;
   flex-direction: column;
@@ -33,7 +35,7 @@
   min-width: 0;
 }
 
-@media (max-width: 760px) {
+@include viewport.down(md) {
   .start {
     align-items: stretch;
   }

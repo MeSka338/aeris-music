@@ -40,6 +40,16 @@ export function AppPlayer({
       }),
     [],
   );
+  useEffect(
+    () =>
+      audioEngine.subscribeErrors(() => {
+        const message =
+          "Не удалось воспроизвести трек. Проверьте доступность файла.";
+        setPlaybackError(message);
+        onError(message);
+      }),
+    [onError],
+  );
   const run = (action: () => void | Promise<void>) => {
     setPlaybackError(null);
     void Promise.resolve()

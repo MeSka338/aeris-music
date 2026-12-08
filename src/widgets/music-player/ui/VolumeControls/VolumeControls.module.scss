@@ -1,3 +1,5 @@
+@use "../../../../shared/styles/breakpoints" as viewport;
+
 .root {
   display: flex;
   align-items: center;
@@ -15,7 +17,7 @@
 .button {
   flex-shrink: 0;
 }
-@media (max-width: 760px) {
+@include viewport.down(md) {
   .root {
     grid-column: 2;
     grid-row: 1;
@@ -45,7 +47,7 @@
   background: var(--color-panel);
   box-shadow: 0 8px 24px rgb(0 0 0 / 30%);
 }
-@media (max-width: 760px) {
+@include viewport.down(md) {
   .root > .button {
     display: none;
   }

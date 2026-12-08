@@ -2,10 +2,12 @@
 use serde_json::Value;
 use std::{
     ffi::{CStr, CString, c_char},
-    path::{Component, Path},
     sync::OnceLock,
 };
 use tauri::Emitter;
+
+#[path = "native_audio/contract.rs"]
+mod contract;
 
 static APP: OnceLock<tauri::AppHandle> = OnceLock::new();
 unsafe extern "C" {
@@ -22,17 +24,11 @@ pub unsafe extern "C" fn aeris_audio_state(json: *const c_char) {
         if let Ok(value) =
             serde_json::from_slice::<Value>(unsafe { CStr::from_ptr(json) }.to_bytes())
         {
-            let _ = app.emit("native-audio-state", value);
+            if contract::snapshot(&value).is_ok() {
+                let _ = app.emit("native-audio-state", value);
+            }
         }
     }
-}
-
-fn library_asset(directory: &Path, name: &str) -> Result<String, String> {
-    let mut components = Path::new(name).components();
-    if !matches!(components.next(), Some(Component::Normal(_))) || components.next().is_some() {
-        return Err("Invalid library file name".into());
-    }
-    Ok(directory.join(name).to_string_lossy().into_owned())
 }
 
 #[tauri::command]
@@ -42,26 +38,11 @@ pub async fn native_audio(
     mut payload: Value,
 ) -> Result<Value, String> {
     let _ = APP.set(app.clone());
-    if let Some(tracks) = payload.get_mut("tracks").and_then(Value::as_array_mut) {
-        let root = crate::library::get_library_dir(&app)?;
-        for track in tracks {
-            let path = library_asset(
-                &root.join("music"),
-                track["fileName"].as_str().ok_or("Missing file name")?,
-            )?;
-            let cover = track["coverFileName"]
-                .as_str()
-                .map(|name| library_asset(&root.join("covers"), name))
-                .transpose()?;
-            track["path"] = path.into();
-            track["coverPath"] = cover.unwrap_or_default().into();
-            // Avoid NSNull in MediaPlayer string metadata.
-            for key in ["title", "artist", "album"] {
-                if !track[key].is_string() {
-                    track[key] = "".into();
-                }
-            }
-        }
+    contract::validate(&action, &payload)?;
+    if matches!(action.as_str(), "queue" | "playTrack") {
+        let handle = app.clone();
+        let root = crate::blocking::run(move || crate::library::get_library_dir(&handle)).await?;
+        contract::resolve_tracks(&mut payload, &root)?;
     }
     let request =
         CString::new(serde_json::json!({"action": action, "payload": payload}).to_string())
@@ -86,5 +67,6 @@ pub async fn native_audio(
     if let Some(error) = result["error"].as_str() {
         return Err(error.into());
     }
+    contract::snapshot(&result)?;
     Ok(result)
 }

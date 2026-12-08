@@ -1,3 +1,5 @@
+@use "../../../../shared/styles/breakpoints" as viewport;
+
 .summary {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -140,7 +142,7 @@
   margin: 12px 0;
 }
 
-@media (max-width: 760px) {
+@include viewport.down(md) {
   .summary {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }

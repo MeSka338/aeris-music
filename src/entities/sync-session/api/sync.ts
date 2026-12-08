@@ -7,6 +7,7 @@ import type {
   Comparison,
 } from "../model/types";
 export const syncApi = {
+  pause: () => invoke<void>("sync_pause"),
   previewCover: (side: "local" | "remote", hash: string) =>
     invoke<string>("sync_preview_cover", { side, hash }),
   comparison: () => invoke<Comparison>("sync_get_comparison"),

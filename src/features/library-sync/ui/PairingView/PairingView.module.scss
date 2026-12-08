@@ -1,3 +1,5 @@
+@use "../../../../shared/styles/breakpoints" as viewport;
+
 .pairing {
   display: grid;
   grid-template-columns: 280px 1fr;
@@ -36,7 +38,7 @@
   padding-left: 0;
 }
 
-@media (max-width: 760px) {
+@include viewport.down(md) {
   .pairing {
     grid-template-columns: 1fr;
     gap: 20px;

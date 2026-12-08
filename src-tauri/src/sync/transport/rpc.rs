@@ -1,4 +1,4 @@
-use super::{preview::preview_data, protocol::*, server::stop_host};
+use super::{preview::preview_data, protocol::*, server::stop_claimed_host};
 use crate::repository::{Repository, Result};
 use crate::sync::model::Blob;
 use crate::sync::{
@@ -17,6 +17,8 @@ use uuid::Uuid;
 #[derive(Clone)]
 pub(super) struct Server {
     pub(super) app: Option<tauri::AppHandle>,
+    pub(super) generation: String,
+    pub(super) gate: std::sync::Arc<std::sync::Mutex<()>>,
     pub(super) dir: PathBuf,
     pub(super) service: Shared,
 }
@@ -39,7 +41,7 @@ pub(super) async fn rpc(
     headers: HeaderMap,
     Json(request): Json<Request>,
 ) -> std::result::Result<Json<Value>, (StatusCode, Json<Value>)> {
-    let result = process(&server, &headers, request);
+    let result = crate::blocking::run(move || process(&server, &headers, request)).await;
     result
         .map(Json)
         .map_err(|e| (StatusCode::BAD_REQUEST, Json(json!({"error":e}))))
@@ -77,6 +79,7 @@ fn authenticate(server: &Server, headers: &HeaderMap) -> Result<String> {
         return Err("Компьютер занят другим устройством".into());
     }
     h.owner = Some(id.into());
+    h.active = true;
     Ok(id.into())
 }
 fn journal(r: &Repository, id: &str, peer: &str) -> Result<Journal> {
@@ -96,6 +99,21 @@ fn allowed(j: &Journal, b: &Blob) -> Result<()> {
     Ok(())
 }
 fn process(server: &Server, headers: &HeaderMap, request: Request) -> Result<Value> {
+    let _request = server.gate.lock().map_err(|_| "Сеанс недоступен")?;
+    {
+        let runtime = server
+            .service
+            .inner
+            .lock()
+            .map_err(|_| "Сеанс недоступен")?;
+        let host = runtime.host.as_ref().ok_or("Компьютер не подготовлен")?;
+        if host.generation != server.generation || runtime.running {
+            return Err("Сеанс больше не активен или занят".into());
+        }
+    }
+    process_claimed(server, headers, request)
+}
+fn process_claimed(server: &Server, headers: &HeaderMap, request: Request) -> Result<Value> {
     if let Request::Hello {
         version,
         device_id,
@@ -127,6 +145,7 @@ fn process(server: &Server, headers: &HeaderMap, request: Request) -> Result<Val
             }
             h.pairing.secret.clear();
             h.owner = Some(device_id.clone());
+            h.active = true;
             (token(), h.pairing.certificate.clone())
         };
         secrets::set(&format!("peer/{device_id}"), &accepted)?;
@@ -224,6 +243,12 @@ fn process(server: &Server, headers: &HeaderMap, request: Request) -> Result<Val
                 phase: "prepared".into(),
             };
             r.transaction(|r| {
+                r.ensure_writable()?;
+                crate::sync::io::check_revision(
+                    r,
+                    expected_revision,
+                    "Библиотека компьютера изменилась. Выполните сравнение заново.",
+                )?;
                 r.set("sync_lock", &id)?;
                 r.set("sync_journal", &j)
             })?;
@@ -319,30 +344,19 @@ fn process(server: &Server, headers: &HeaderMap, request: Request) -> Result<Val
                 v.locked = false;
                 v.message = Some("Коллекции синхронизированы".into());
             });
-            stop_host(&server.service);
+            stop_claimed_host(&server.service, &server.generation);
             Ok(json!({"confirmed":true}))
         }
         Request::Cancel { id } => {
-            let r = Repository::open(&server.dir)?;
-            if let Some(j) = r.get::<Journal>("sync_journal")? {
-                if j.id != id || j.peer.id != peer {
-                    return Err("Другой сеанс уже использует библиотеку".into());
-                }
-                if j.phase == "applied" || storage::is_applied(&r, &id)? {
-                    return Err("Изменения уже применены. Продолжите подтверждение.".into());
-                }
-                r.remove("sync_journal")?;
-                if r.get::<String>("sync_lock")?.as_deref() == Some(&id) {
-                    r.remove("sync_lock")?;
-                }
-            }
+            let mut r = Repository::open(&server.dir)?;
+            storage::cancel(&mut r, &id, &peer)?;
             drop(r);
             server.update(|v| {
                 v.stage = "cancelled".into();
                 v.locked = false;
                 v.message = Some("Синхронизация отменена".into());
             });
-            stop_host(&server.service);
+            stop_claimed_host(&server.service, &server.generation);
             Ok(json!({"cancelled":true}))
         }
     }

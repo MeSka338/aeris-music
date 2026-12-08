@@ -1,0 +1,19 @@
+node_modules/
+.pnpm-store/
+.tools/
+.codegraph/
+src-tauri/target/
+src-tauri/gen/
+src-tauri/icons/
+src-tauri/tests/fixtures/
+public/
+dist/
+dist-ssr/
+build/
+target/
+pnpm-lock.yaml
+Cargo.lock
+*.log
+*.tsbuildinfo
+# Third-party Eric Meyer reset
+src/app/styles/reset.scss

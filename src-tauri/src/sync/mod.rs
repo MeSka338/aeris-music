@@ -1,12 +1,16 @@
 mod discovery;
+mod io;
 mod merge;
 pub mod model;
 mod secrets;
+mod session;
 mod storage;
 mod transport;
 use crate::repository::{Repository, Result};
+use io::with_repository;
 use model::*;
 use serde::{Deserialize, Serialize};
+use session::{Kind, Operation};
 use std::{
     path::PathBuf,
     sync::{
@@ -97,37 +101,32 @@ pub fn update(app: &tauri::AppHandle, s: &Shared, change: impl FnOnce(&mut Sessi
 pub fn changed(app: &tauri::AppHandle) {
     let _ = app.emit("library-changed", ());
 }
-pub fn idle(s: &Shared) -> Result<()> {
-    let r = s.inner.lock().map_err(|_| "Сеанс недоступен")?;
-    if r.running || r.host.is_some() {
-        Err("Сначала завершите текущий сеанс".into())
-    } else {
-        Ok(())
+#[tauri::command]
+pub async fn sync_get_state(
+    app: tauri::AppHandle,
+    service: State<'_, SyncService>,
+) -> Result<Session> {
+    {
+        let runtime = service.0.inner.lock().map_err(|_| "Сеанс недоступен")?;
+        if !runtime.view.stage.is_empty() {
+            return Ok(runtime.view.clone());
+        }
     }
-}
-#[tauri::command(async)]
-pub fn sync_get_state(app: tauri::AppHandle, service: State<'_, SyncService>) -> Result<Session> {
+    let dir = root(&app)?;
+    let restored = crate::blocking::run(move || session::restore(&dir)).await?;
     let mut runtime = service.0.inner.lock().map_err(|_| "Сеанс недоступен")?;
     if runtime.view.stage.is_empty() {
-        let r = Repository::open(&root(&app)?)?;
-        if let Some(j) = r.get::<Journal>("sync_journal")? {
-            runtime.view=Session{session_id:j.id,stage:"interrupted".into(),role:if cfg!(target_os="ios"){"client"}else{"host"}.into(),peer_name:Some(j.peer.name),message:Some("Сохранён незавершённый сеанс. Подготовьте компьютер и нажмите «Продолжить» на iPhone.".into()),locked:r.get::<String>("sync_lock")?.is_some(),..Default::default()};
-        } else {
-            runtime.view.stage = "idle".into();
-            runtime.view.role = if cfg!(target_os = "ios") {
-                "client"
-            } else {
-                "host"
-            }
-            .into();
-        }
+        runtime.view = restored;
+        runtime.view.sequence = service.0.sequence.fetch_add(1, Ordering::SeqCst) + 1;
     }
     Ok(runtime.view.clone())
 }
-#[tauri::command(async)]
-pub fn sync_get_peers(app: tauri::AppHandle) -> Result<Vec<Peer>> {
-    let r = Repository::open(&root(&app)?)?;
-    Ok(r.get("sync_peers")?.unwrap_or_default())
+#[tauri::command]
+pub async fn sync_get_peers(app: tauri::AppHandle) -> Result<Vec<Peer>> {
+    with_repository(&root(&app)?, |r| {
+        Ok(r.get("sync_peers")?.unwrap_or_default())
+    })
+    .await
 }
 pub fn save_peer(r: &Repository, peer: &Peer) -> Result<()> {
     let mut peers: Vec<Peer> = r.get("sync_peers")?.unwrap_or_default();
@@ -135,7 +134,7 @@ pub fn save_peer(r: &Repository, peer: &Peer) -> Result<()> {
     peers.push(peer.clone());
     r.set("sync_peers", &peers)
 }
-#[tauri::command(async)]
+#[tauri::command]
 pub async fn sync_prepare(
     app: tauri::AppHandle,
     service: State<'_, SyncService>,
@@ -143,19 +142,9 @@ pub async fn sync_prepare(
     if cfg!(target_os = "ios") {
         return Err("Подготовьте соединение на компьютере".into());
     }
-    idle(&service.0)?;
-    {
-        let mut r = service.0.inner.lock().map_err(|_| "Сеанс недоступен")?;
-        if r.running || r.host.is_some() {
-            return Err("Сеанс уже открыт".into());
-        }
-        r.running = true;
-    }
-    let result = transport::host(app.clone(), root(&app)?, service.0.clone()).await;
-    if let Ok(mut r) = service.0.inner.lock() {
-        r.running = false;
-    }
-    result?;
+    let dir = root(&app)?;
+    let _operation = Operation::acquire(&service.0, Kind::Connection)?;
+    transport::host(app, dir, service.0.clone()).await?;
     Ok(service
         .0
         .inner
@@ -164,185 +153,193 @@ pub async fn sync_prepare(
         .view
         .clone())
 }
-#[tauri::command(async)]
+#[tauri::command]
 pub async fn sync_connect(
     app: tauri::AppHandle,
     service: State<'_, SyncService>,
     qr: Option<String>,
     peer_id: Option<String>,
 ) -> Result<Session> {
-    idle(&service.0)?;
-    let s = service.0.clone();
+    let dir = root(&app)?;
+    let _operation = Operation::acquire(&service.0, Kind::Connection)?;
+    connect_session(app, dir, service.0.clone(), qr, peer_id).await
+}
+async fn connect_session(
+    app: tauri::AppHandle,
+    dir: PathBuf,
+    s: Shared,
+    qr: Option<String>,
+    peer_id: Option<String>,
+) -> Result<Session> {
+    let recovering = dir.clone();
+    let restored = crate::blocking::run(move || session::restore(&recovering)).await?;
     update(&app, &s, |v| {
         *v = Session {
             session_id: Uuid::new_v4().to_string(),
             stage: "connecting".into(),
             role: "client".into(),
+            locked: restored.locked,
             ..Default::default()
         };
     });
-    {
-        let mut r = s.inner.lock().map_err(|_| "Сеанс недоступен")?;
-        if r.running || r.host.is_some() {
-            return Err("Сеанс уже открыт".into());
-        }
-        r.running = true;
-    }
-    let result = transport::connect(app.clone(), root(&app)?, s.clone(), qr, peer_id).await;
-    if let Ok(mut r) = s.inner.lock() {
-        r.running = false;
-    }
-    if let Err(e) = &result {
-        let pending = Repository::open(&root(&app)?)
-            .and_then(|r| r.get::<Journal>("sync_journal"))
-            .ok()
-            .flatten();
+    let result = transport::connect(app.clone(), dir.clone(), s.clone(), qr, peer_id).await;
+    if let Err(error) = &result {
+        let pending = with_repository(&dir, |r| {
+            Ok((
+                r.get::<Journal>("sync_journal")?,
+                r.get::<String>("sync_lock")?.is_some(),
+            ))
+        })
+        .await;
         update(&app, &s, |v| {
-            v.stage = if pending.as_ref().is_some_and(|j| j.phase != "review") {
-                "interrupted"
-            } else {
-                "error"
+            match pending {
+                Ok((journal, locked)) => {
+                    v.stage = if locked || journal.as_ref().is_some_and(|j| j.phase != "review") {
+                        "interrupted"
+                    } else {
+                        "error"
+                    }
+                    .into();
+                    v.locked = locked || journal.as_ref().is_some_and(|j| j.phase != "review");
+                    if let Some(j) = journal {
+                        v.session_id = j.id;
+                        v.peer_name = Some(j.peer.name);
+                    }
+                }
+                Err(_) => {
+                    v.stage = "interrupted".into();
+                    v.locked = true;
+                }
             }
-            .into();
-            if let Some(j) = pending {
-                v.session_id = j.id;
-                v.peer_name = Some(j.peer.name);
-                v.locked = j.phase != "review";
-            }
-            v.message = Some(e.clone());
+            v.message = Some(error.clone());
         });
     }
     result?;
     Ok(s.inner.lock().map_err(|_| "Сеанс недоступен")?.view.clone())
 }
-#[tauri::command(async)]
-pub fn sync_decide(
+
+#[tauri::command]
+pub async fn sync_decide(
     app: tauri::AppHandle,
     service: State<'_, SyncService>,
     decisions: Decisions,
 ) -> Result<Plan> {
-    let s = service.0.clone();
-    if s.inner.lock().map_err(|_| "Сеанс недоступен")?.running {
-        return Err("Передача уже началась".into());
-    }
     let dir = root(&app)?;
-    let r = Repository::open(&dir)?;
-    let mut j = r
-        .get::<Journal>("sync_journal")?
-        .ok_or("Сначала подключитесь к компьютеру")?;
-    if j.phase != "review" {
-        return Err("Решения уже применяются. Продолжите сохранённый сеанс.".into());
-    }
-    let base = r.get::<Snapshot>(&format!("baseline/{}", j.peer.id))?;
-    let plan = merge::plan(&j.local, &j.remote, base.as_ref(), &decisions)?;
-    j.decisions = decisions;
-    j.result = plan.result.clone();
-    r.set("sync_journal", &j)?;
-    drop(r);
-    update(&app, &s, |v| {
+    let _operation = Operation::acquire(&service.0, Kind::Review)?;
+    let plan = with_repository(&dir, move |r| {
+        let mut journal = r
+            .get::<Journal>("sync_journal")?
+            .ok_or("Сначала подключитесь к компьютеру")?;
+        if journal.phase != "review" {
+            return Err("Решения уже применяются. Продолжите сохранённый сеанс.".into());
+        }
+        if journal.local.revision != r.data.revision {
+            return Err("Библиотека изменилась. Выполните сравнение заново.".into());
+        }
+        let base = r.get::<Snapshot>(&format!("baseline/{}", journal.peer.id))?;
+        let plan = merge::plan(&journal.local, &journal.remote, base.as_ref(), &decisions)?;
+        journal.decisions = decisions;
+        journal.result = plan.result.clone();
+        r.set("sync_journal", &journal)?;
+        Ok(plan)
+    })
+    .await?;
+    update(&app, &service.0, |v| {
         v.plan = Some(plan.clone());
         v.stage = "review".into();
         v.message = None;
     });
     Ok(plan)
 }
-#[tauri::command(async)]
+#[tauri::command]
 pub async fn sync_start(app: tauri::AppHandle, service: State<'_, SyncService>) -> Result<()> {
-    let s = service.0.clone();
-    {
-        let mut runtime = s.inner.lock().map_err(|_| "Сеанс недоступен")?;
-        if runtime.running {
-            return Err("Передача уже идёт".into());
-        }
-        if runtime.link.is_none() {
-            return Err("Сначала подключитесь к компьютеру".into());
-        }
-        if runtime
-            .view
-            .plan
-            .as_ref()
-            .is_some_and(|p| !p.conflicts.is_empty())
-        {
-            return Err("Разрешите все конфликты".into());
-        }
-        runtime.running = true;
-        runtime.cancel.store(false, Ordering::SeqCst);
-    }
     let dir = root(&app)?;
-    let cloned = s.clone();
+    let operation = Operation::acquire(&service.0, Kind::Transfer)?;
+    launch_transfer(app, dir, service.0.clone(), operation)
+}
+fn launch_transfer(
+    app: tauri::AppHandle,
+    dir: PathBuf,
+    service: Shared,
+    operation: Operation,
+) -> Result<()> {
+    operation.begin_transfer()?;
     tauri::async_runtime::spawn(async move {
-        let result = transport::transfer(app.clone(), dir.clone(), cloned.clone()).await;
-        if let Ok(mut r) = cloned.inner.lock() {
-            r.running = false;
-        }
-        if let Err(e) = result {
-            let locked = Repository::open(&dir)
-                .and_then(|r| r.get::<String>("sync_lock"))
-                .ok()
-                .flatten()
-                .is_some();
-            update(&app, &cloned, |v| {
+        let _operation = operation;
+        let result = transport::transfer(app.clone(), dir.clone(), service.clone()).await;
+        if let Err(error) = result {
+            let locked = with_repository(&dir, |r| Ok(r.get::<String>("sync_lock")?.is_some()))
+                .await
+                .unwrap_or(true);
+            update(&app, &service, |v| {
                 v.stage = "interrupted".into();
-                v.message = Some(e);
+                v.message = Some(error);
                 v.locked = locked;
             });
         }
     });
     Ok(())
 }
-#[tauri::command(async)]
+
+#[tauri::command]
 pub async fn sync_cancel(app: tauri::AppHandle, service: State<'_, SyncService>) -> Result<()> {
     transport::cancel(app.clone(), root(&app)?, service.0.clone()).await
 }
-#[tauri::command(async)]
+#[tauri::command]
 pub async fn sync_resume(app: tauri::AppHandle, service: State<'_, SyncService>) -> Result<()> {
-    let peer = {
-        let r = Repository::open(&root(&app)?)?;
-        r.get::<Journal>("sync_journal")?
+    let dir = root(&app)?;
+    let operation = Operation::acquire(&service.0, Kind::Connection)?;
+    let peer = with_repository(&dir, |r| {
+        Ok(r.get::<Journal>("sync_journal")?
             .ok_or("Нет сохранённого сеанса")?
             .peer
-            .id
-    };
-    transport::connect(
+            .id)
+    })
+    .await?;
+    connect_session(
         app.clone(),
-        root(&app)?,
+        dir.clone(),
         service.0.clone(),
         None,
         Some(peer),
     )
     .await?;
-    sync_start(app, service).await
+    launch_transfer(app, dir, service.0.clone(), operation)
 }
-#[tauri::command(async)]
+#[tauri::command]
 pub async fn sync_forget(
     app: tauri::AppHandle,
     service: State<'_, SyncService>,
     peer_id: String,
 ) -> Result<()> {
-    idle(&service.0)?;
-    let r = Repository::open(&root(&app)?)?;
-    if r.get::<Journal>("sync_journal")?
-        .is_some_and(|j| j.peer.id == peer_id)
-    {
-        return Err("Сначала завершите или отмените незавершённый сеанс".into());
-    }
-    let mut peers: Vec<Peer> = r.get("sync_peers")?.unwrap_or_default();
-    peers.retain(|p| p.id != peer_id);
-    r.set("sync_peers", &peers)?;
-    r.remove(&format!("baseline/{peer_id}"))?;
-    secrets::remove(&format!("peer/{peer_id}"))?;
-    Ok(())
+    let dir = root(&app)?;
+    let _operation = Operation::acquire(&service.0, Kind::Connection)?;
+    with_repository(&dir, move |r| {
+        if r.get::<Journal>("sync_journal")?
+            .is_some_and(|j| j.peer.id == peer_id)
+        {
+            return Err("Сначала завершите или отмените незавершённый сеанс".into());
+        }
+        let mut peers: Vec<Peer> = r.get("sync_peers")?.unwrap_or_default();
+        peers.retain(|p| p.id != peer_id);
+        r.transaction(|r| {
+            r.set("sync_peers", &peers)?;
+            r.remove(&format!("baseline/{peer_id}"))
+        })?;
+        secrets::remove(&format!("peer/{peer_id}"))?;
+        Ok(())
+    })
+    .await
 }
 
-#[tauri::command(async)]
-pub fn sync_get_comparison(app: tauri::AppHandle) -> Result<serde_json::Value> {
-    let r = Repository::open(&root(&app)?)?;
-    let j = r.get::<Journal>("sync_journal")?.ok_or("Нет сравнения")?;
-    Ok(
-        serde_json::json!({"peerId":j.peer.id,"decisions":j.decisions,"local":j.local,"remote":j.remote}),
-    )
+#[tauri::command]
+pub async fn sync_get_comparison(app: tauri::AppHandle) -> Result<serde_json::Value> {
+    with_repository(&root(&app)?, |r| {
+        let j = r.get::<Journal>("sync_journal")?.ok_or("Нет сравнения")?;
+        Ok(serde_json::json!({"peerId":j.peer.id,"decisions":j.decisions,"local":j.local,"remote":j.remote}))
+    }).await
 }
-#[tauri::command(async)]
+#[tauri::command]
 pub fn sync_pause(service: State<'_, SyncService>) -> Result<()> {
     let r = service.0.inner.lock().map_err(|_| "Сеанс недоступен")?;
     if r.running && !matches!(r.view.stage.as_str(), "applying" | "confirming") {
@@ -351,7 +348,7 @@ pub fn sync_pause(service: State<'_, SyncService>) -> Result<()> {
     Ok(())
 }
 
-#[tauri::command(async)]
+#[tauri::command]
 pub async fn sync_preview_cover(
     app: tauri::AppHandle,
     service: State<'_, SyncService>,

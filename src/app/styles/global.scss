@@ -1,14 +1,9 @@
+@use "../../shared/styles/tokens";
+
 @import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap");
 
 :root {
-  --color-bg: #101416;
-  --color-panel: #171d20;
-  --color-raised: #20282c;
-  --color-line: #303b40;
-  --color-text: #f1f5f3;
-  --color-muted: #a3b3bb;
-  --color-accent: #6ee7cf;
-  --color-error: #ffb1ac;
+  @include tokens.colors(tokens.$default-colors);
 }
 
 * {

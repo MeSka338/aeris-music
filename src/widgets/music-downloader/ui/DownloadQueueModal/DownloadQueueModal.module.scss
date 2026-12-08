@@ -1,3 +1,5 @@
+@use "../../../../shared/styles/breakpoints" as viewport;
+
 .queueModal {
   display: flex;
   flex-direction: column;
@@ -27,7 +29,7 @@
   list-style: none;
 }
 
-@media (max-width: 560px) {
+@include viewport.down(sm) {
   .modalBackdrop {
     padding: 12px;
   }
@@ -51,7 +53,7 @@
 .queueHint {
   flex-shrink: 0;
 }
-@media (max-height: 500px) {
+@include viewport.height-down(short) {
   .queueModal {
     padding: 12px;
   }

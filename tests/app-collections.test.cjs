@@ -1,8 +1,6 @@
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const vm = require("node:vm");
-const ts = require("typescript");
+const { createLoader } = require("./helpers/load-typescript.cjs");
 
 // Run the actual collection hook against persistent storage, including failed writes.
 function setup(storage = new Map()) {
@@ -10,15 +8,7 @@ function setup(storage = new Map()) {
   let cursor = 0;
   let counter = 0;
   let writesBlocked = false;
-  const exports = {};
-  const source = ts.transpileModule(
-    fs.readFileSync("src/pages/music/model/useCollections.ts", "utf8"),
-    {
-      compilerOptions: { module: ts.ModuleKind.CommonJS },
-    },
-  ).outputText;
-  vm.runInNewContext(source, {
-    exports,
+  const globals = {
     crypto: { randomUUID: () => `playlist-${++counter}` },
     localStorage: {
       getItem: (key) => storage.get(key) || null,
@@ -27,13 +17,14 @@ function setup(storage = new Map()) {
         storage.set(key, value);
       },
     },
-    require: (name) => {
-      if (name === "@tauri-apps/api/core") return { isTauri: () => false };
-      if (name === "@tauri-apps/api/event")
-        return { listen: async () => () => {} };
-      assert.equal(name, "react");
-      return {
+  };
+  const load = createLoader(
+    {
+      "@tauri-apps/api/core": { isTauri: () => false },
+      "@tauri-apps/api/event": { listen: async () => () => {} },
+      react: {
         useEffect: () => {},
+        useCallback: (callback) => callback,
         useState: (initial) => {
           const slot = cursor++;
           if (!(slot in slots))
@@ -51,9 +42,11 @@ function setup(storage = new Map()) {
           if (!(slot in slots)) slots[slot] = { current: initial };
           return slots[slot];
         },
-      };
+      },
     },
-  });
+    globals,
+  );
+  const exports = load("src/pages/music/model/useCollections.ts");
   return {
     render: () => {
       cursor = 0;

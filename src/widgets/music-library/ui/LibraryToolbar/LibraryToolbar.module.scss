@@ -1,3 +1,5 @@
+@use "../../../../shared/styles/breakpoints" as viewport;
+
 .toolbar {
   display: flex;
   flex-wrap: wrap;
@@ -21,7 +23,7 @@
   height: 44px;
 }
 
-@media (max-width: 760px) {
+@include viewport.down(md) {
   .toolbar {
     gap: 12px;
     padding: 16px;
@@ -30,7 +32,7 @@
     flex-basis: 100%;
   }
 }
-@media (max-width: 560px) {
+@include viewport.down(sm) {
   .toolbar {
     gap: 8px;
     padding: 12px;

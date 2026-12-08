@@ -1,3 +1,5 @@
+@use "../../../../shared/styles/breakpoints" as viewport;
+
 .coverSection {
   display: grid;
   grid-template-columns: 104px minmax(0, 1fr);
@@ -53,7 +55,7 @@
 .replaceButton {
   max-width: 100%;
 }
-@media (max-width: 560px) {
+@include viewport.down(sm) {
   .coverSection {
     grid-template-columns: minmax(0, 1fr);
     gap: 16px;

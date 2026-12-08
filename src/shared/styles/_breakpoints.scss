@@ -1,0 +1,53 @@
+@use "sass:map";
+
+// Inclusive upper bounds. up(md) begins at 761px, preserving the existing layout.
+$widths: (
+  xs: 360px,
+  sm: 560px,
+  compact: 720px,
+  md: 760px,
+  sidebar: 1000px,
+  lg: 1050px,
+  xl: 1100px,
+);
+
+$heights: (
+  short: 500px,
+);
+
+@function width($name) {
+  @if not map.has-key($widths, $name) {
+    @error "Unknown viewport width: #{$name}";
+  }
+  @return map.get($widths, $name);
+}
+
+@mixin down($name) {
+  @media (max-width: width($name)) {
+    @content;
+  }
+}
+
+@mixin up($name) {
+  @media (min-width: width($name) + 1px) {
+    @content;
+  }
+}
+
+@mixin between($from, $to) {
+  @if width($from) >= width($to) {
+    @error "Viewport range must have increasing bounds: #{$from}, #{$to}";
+  }
+  @media (min-width: width($from) + 1px) and (max-width: width($to)) {
+    @content;
+  }
+}
+
+@mixin height-down($name) {
+  @if not map.has-key($heights, $name) {
+    @error "Unknown viewport height: #{$name}";
+  }
+  @media (max-height: map.get($heights, $name)) {
+    @content;
+  }
+}

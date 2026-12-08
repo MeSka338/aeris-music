@@ -1,0 +1,236 @@
+[
+  {
+    "name": "state",
+    "action": "state",
+    "payload": {},
+    "valid": true
+  },
+  {
+    "name": "play",
+    "action": "play",
+    "payload": {},
+    "valid": true
+  },
+  {
+    "name": "pause",
+    "action": "pause",
+    "payload": {},
+    "valid": true
+  },
+  {
+    "name": "next",
+    "action": "next",
+    "payload": {},
+    "valid": true
+  },
+  {
+    "name": "previous",
+    "action": "previous",
+    "payload": {},
+    "valid": true
+  },
+  {
+    "name": "mute",
+    "action": "mute",
+    "payload": {},
+    "valid": true
+  },
+  {
+    "name": "stop",
+    "action": "stop",
+    "payload": {},
+    "valid": true
+  },
+  {
+    "name": "seek",
+    "action": "seek",
+    "payload": {
+      "time": -2
+    },
+    "valid": true
+  },
+  {
+    "name": "volume",
+    "action": "volume",
+    "payload": {
+      "value": 1.5
+    },
+    "valid": true
+  },
+  {
+    "name": "repeat",
+    "action": "repeat",
+    "payload": {
+      "mode": "one"
+    },
+    "valid": true
+  },
+  {
+    "name": "queue",
+    "action": "queue",
+    "payload": {
+      "tracks": []
+    },
+    "valid": true
+  },
+  {
+    "name": "playTrack",
+    "action": "playTrack",
+    "payload": {
+      "id": "a",
+      "tracks": [
+        {
+          "id": "a",
+          "fileName": "a.wav",
+          "path": "/fixture/a.wav",
+          "title": "A",
+          "artist": null,
+          "album": null,
+          "coverFileName": null,
+          "coverPath": ""
+        }
+      ]
+    },
+    "valid": true
+  },
+  {
+    "name": "unknown",
+    "action": "wat",
+    "payload": {},
+    "valid": false
+  },
+  {
+    "name": "null payload",
+    "action": "state",
+    "payload": null,
+    "valid": false
+  },
+  {
+    "name": "array payload",
+    "action": "state",
+    "payload": [],
+    "valid": false
+  },
+  {
+    "name": "missing seek",
+    "action": "seek",
+    "payload": {},
+    "valid": false
+  },
+  {
+    "name": "string seek",
+    "action": "seek",
+    "payload": {
+      "time": "2"
+    },
+    "valid": false
+  },
+  {
+    "name": "boolean volume",
+    "action": "volume",
+    "payload": {
+      "value": true
+    },
+    "valid": false
+  },
+  {
+    "name": "invalid repeat",
+    "action": "repeat",
+    "payload": {
+      "mode": "all"
+    },
+    "valid": false
+  },
+  {
+    "name": "null tracks",
+    "action": "queue",
+    "payload": {
+      "tracks": null
+    },
+    "valid": false
+  },
+  {
+    "name": "non track",
+    "action": "queue",
+    "payload": {
+      "tracks": [null]
+    },
+    "valid": false
+  },
+  {
+    "name": "duplicate ids",
+    "action": "queue",
+    "payload": {
+      "tracks": [
+        {
+          "id": "a",
+          "fileName": "a.wav",
+          "path": "/fixture/a.wav",
+          "title": "A",
+          "artist": null,
+          "album": null,
+          "coverFileName": null,
+          "coverPath": ""
+        },
+        {
+          "id": "a",
+          "fileName": "a.wav",
+          "path": "/fixture/a.wav",
+          "title": "A",
+          "artist": null,
+          "album": null,
+          "coverFileName": null,
+          "coverPath": ""
+        }
+      ]
+    },
+    "valid": false
+  },
+  {
+    "name": "absent id",
+    "action": "playTrack",
+    "payload": {
+      "id": "b",
+      "tracks": [
+        {
+          "id": "a",
+          "fileName": "a.wav",
+          "path": "/fixture/a.wav",
+          "title": "A",
+          "artist": null,
+          "album": null,
+          "coverFileName": null,
+          "coverPath": ""
+        }
+      ]
+    },
+    "valid": false
+  },
+  {
+    "name": "missing queue",
+    "action": "playTrack",
+    "payload": {
+      "id": "a"
+    },
+    "valid": false
+  },
+  {
+    "name": "invalid metadata",
+    "action": "queue",
+    "payload": {
+      "tracks": [
+        {
+          "id": "a",
+          "fileName": "a.wav",
+          "path": "/fixture/a.wav",
+          "title": 7,
+          "artist": null,
+          "album": null,
+          "coverFileName": null,
+          "coverPath": ""
+        }
+      ]
+    },
+    "valid": false
+  }
+]

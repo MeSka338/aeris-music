@@ -1,3 +1,5 @@
+@use "../../../../shared/styles/breakpoints" as viewport;
+
 .brand {
   display: flex;
   align-items: center;
@@ -50,7 +52,7 @@
   display: none;
 }
 
-@media (min-width: 761px) {
+@include viewport.up(md) {
   .sidebar {
     display: flex;
     flex-direction: column;
@@ -215,7 +217,7 @@
   }
 }
 
-@media (min-width: 761px) and (max-width: 1050px) {
+@include viewport.between(md, lg) {
   .sidebar {
     padding-inline: 8px;
   }

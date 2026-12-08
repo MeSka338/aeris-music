@@ -29,7 +29,11 @@ fn https_pairing_transfer_commit_and_lost_confirmation_are_recoverable() {
         let handle = Handle::new();
         let s = Arc::new(Service::default());
         let secret = token();
+        let gate = Arc::new(Mutex::new(()));
         s.inner.lock().unwrap().host = Some(Host {
+            generation: "https-test".into(),
+            gate: gate.clone(),
+            active: false,
             handle: handle.clone(),
             announcement: None,
             pairing: Pairing {
@@ -46,6 +50,8 @@ fn https_pairing_transfer_commit_and_lost_confirmation_are_recoverable() {
             owner: None,
         });
         let server = Server {
+            generation: "https-test".into(),
+            gate,
             app: None,
             dir: computer.0.clone(),
             service: s.clone(),
@@ -121,9 +127,43 @@ fn https_pairing_transfer_commit_and_lost_confirmation_are_recoverable() {
         );
         let remote: Snapshot = call(&link, &Request::Snapshot).await.unwrap();
         assert_eq!(remote.tracks.len(), 1);
+        let other_id = Uuid::new_v4().to_string();
+        secrets::set(&format!("peer/{other_id}"), "other-token").unwrap();
+        let mut other = link.clone();
+        other.device_id = other_id;
+        other.token = "other-token".into();
+        assert!(
+            call::<Value>(&other, &Request::Snapshot)
+                .await
+                .unwrap_err()
+                .contains("другим устройством")
+        );
+        s.inner.lock().unwrap().host.as_mut().unwrap().generation = "replacement".into();
+        assert!(
+            call::<Value>(&link, &Request::Snapshot)
+                .await
+                .unwrap_err()
+                .contains("не активен")
+        );
+        s.inner.lock().unwrap().host.as_mut().unwrap().generation = "https-test".into();
         let plan = merge::plan(&b, &remote, None, &Decisions::default()).unwrap();
         assert_eq!(plan.result.tracks.len(), 2);
         let id = Uuid::new_v4().to_string();
+        let stale = call::<Value>(
+            &link,
+            &Request::Prepare {
+                id: Uuid::new_v4().to_string(),
+                expected_revision: a.revision + 1,
+                result: plan.result.clone(),
+                client: b.clone(),
+            },
+        )
+        .await;
+        assert!(stale.unwrap_err().contains("изменилась"));
+        {
+            let r = Repository::open(&computer.0).unwrap();
+            assert!(r.get::<String>("sync_lock").unwrap().is_none());
+        }
         let _: Value = call(
             &link,
             &Request::Prepare {
@@ -231,6 +271,11 @@ fn https_pairing_transfer_commit_and_lost_confirmation_are_recoverable() {
                 .await
                 .is_err()
         );
+        {
+            let r = Repository::open(&computer.0).unwrap();
+            assert_eq!(r.get::<String>("sync_lock").unwrap(), Some(id.clone()));
+            assert_eq!(r.get::<Journal>("sync_journal").unwrap().unwrap().id, id);
+        }
         // Simulate the client disappearing after the computer commits, before confirmation.
         let status: Value = call(&link, &Request::Status { id: id.clone() })
             .await

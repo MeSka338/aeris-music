@@ -1,3 +1,5 @@
+@use "../../../../shared/styles/breakpoints" as viewport;
+
 .sidebar {
   display: flex;
   grid-column: 1;
@@ -93,7 +95,7 @@
   line-height: 1.5;
 }
 
-@media (max-width: 1000px) {
+@include viewport.down(sidebar) {
   .sidebar {
     align-items: center;
     padding: 22px 8px;

@@ -1,4 +1,8 @@
-import type { NativeAudioBridge, NativeAudioSnapshot } from "./nativeAudio";
+import type {
+  NativeAudioBridge,
+  NativeAudioSnapshot,
+  NativeAudioCommand,
+} from "./nativeAudio";
 import type { Track } from "../types";
 import type { AudioTrack, RepeatMode } from "./types";
 
@@ -13,7 +17,17 @@ export type AudioState = {
   isShuffle: boolean;
 };
 
+export type AudioCommandError = { action: string; cause: unknown };
+
 export class AudioEngine {
+  private disposed = false;
+  private disposal?: Promise<void>;
+  private unsubscribeNative?: () => void;
+  private unsubscribeNativeErrors?: () => void;
+  private errorListeners = new Set<(error: AudioCommandError) => void>();
+  private subscribers = new Set<() => void>();
+  private mediaListeners = new Map<HTMLAudioElement, () => void>();
+  private playbackGeneration = 0;
   private audio = new Audio();
   private events = new EventTarget();
   private switching = false;
@@ -44,6 +58,7 @@ export class AudioEngine {
   private originalQueue: AudioTrack[] = [];
 
   private nativeState: NativeAudioSnapshot = {
+    revision: 0,
     id: null,
     isPlaying: false,
     currentTime: 0,
@@ -55,40 +70,75 @@ export class AudioEngine {
 
   constructor(private native?: NativeAudioBridge) {
     this.configureAudio(this.audio);
-    native?.subscribe((state) => {
+    const unsubscribe = native?.subscribe((state) => {
+      if (this.disposed) return;
       this.nativeState = state;
       this.queueIndex = this.queue.findIndex((track) => track.id === state.id);
       this.trackName = this.getCurrentTrack()?.title ?? null;
       this.repeatMode = state.repeatMode;
       this.events.dispatchEvent(new Event("nativechange"));
     });
+    if (unsubscribe) this.unsubscribeNative = unsubscribe;
+    this.unsubscribeNativeErrors = native?.subscribeErrors?.((cause) =>
+      this.reportError("state", cause),
+    );
   }
 
   get usesNativeAudio() {
     return Boolean(this.native);
   }
 
-  private nativeCommand(action: string, payload?: Record<string, unknown>) {
-    return this.native!.command(action, payload);
+  subscribeErrors(listener: (error: AudioCommandError) => void) {
+    if (this.disposed) return () => {};
+    this.errorListeners.add(listener);
+    return () => {
+      this.errorListeners.delete(listener);
+    };
+  }
+
+  private reportError(action: string, cause: unknown) {
+    if (this.disposed) return;
+    const failure = { action, cause };
+    if (!this.errorListeners.size)
+      console.error("Audio command failed:", failure);
+    for (const listener of this.errorListeners) listener(failure);
+  }
+
+  private nativeCommand(...command: NativeAudioCommand) {
+    const [action] = command;
+    const request = Promise.resolve()
+      .then(() => {
+        if (this.disposed) throw new Error("Audio engine is disposed");
+        return this.native!.command(...command);
+      })
+      .catch((cause) => {
+        this.reportError(action, cause);
+        throw cause;
+      });
+    // Legacy void callbacks may ignore the result; awaiters still see rejection.
+    void request.catch(() => {});
+    return request;
   }
 
   private syncNativeQueue() {
-    if (this.native)
-      void this.nativeCommand("queue", { tracks: this.queue }).catch(
-        console.error,
-      );
+    if (this.native) return this.nativeCommand("queue", { tracks: this.queue });
   }
 
   private configureAudio(audio: HTMLAudioElement) {
     audio.crossOrigin = "anonymous";
     audio.preload = "auto";
-    for (const event of this.mediaEvents) {
-      audio.addEventListener(event, () => {
-        if (audio !== this.audio || this.switching) return;
+    const listeners = this.mediaEvents.map((event) => {
+      const listener = () => {
+        if (this.disposed || audio !== this.audio || this.switching) return;
         this.events.dispatchEvent(new Event(event));
-        if (event === "ended") void this.handleTrackEnded();
-      });
-    }
+        if (event === "ended") void this.handleTrackEnded().catch(() => {});
+      };
+      audio.addEventListener(event, listener);
+      return () => audio.removeEventListener(event, listener);
+    });
+    this.mediaListeners.set(audio, () =>
+      listeners.forEach((remove) => remove()),
+    );
   }
 
   private connectVolume(audio: HTMLAudioElement) {
@@ -123,6 +173,8 @@ export class AudioEngine {
   }
 
   private releaseAudio(audio: HTMLAudioElement) {
+    this.mediaListeners.get(audio)?.();
+    this.mediaListeners.delete(audio);
     this.sources.get(audio)?.disconnect();
     this.sources.delete(audio);
     audio.removeAttribute("src");
@@ -159,6 +211,7 @@ export class AudioEngine {
   }
 
   updateTrackTitle(id: string, title: string): void {
+    if (this.disposed) return;
     this.queue = this.queue.map((track) =>
       track.id === id ? { ...track, title } : track,
     );
@@ -175,6 +228,7 @@ export class AudioEngine {
   }
 
   updateTrackMetadata(updated: Track, src?: string): void {
+    if (this.disposed) return;
     const update = (track: AudioTrack) =>
       track.id === updated.id
         ? { ...track, ...updated, ...(src ? { src } : {}) }
@@ -189,7 +243,36 @@ export class AudioEngine {
     this.events.dispatchEvent(new Event("queuechange"));
   }
 
+  // Apply one accepted library snapshot without restarting an immutable active file.
+  reconcileLibrary(tracks: AudioTrack[]) {
+    if (this.disposed || !this.queue.length) return;
+    const currentId = this.getCurrentTrack()?.id;
+    const byId = new Map(tracks.map((track) => [track.id, track]));
+    const reconcile = (queue: AudioTrack[]) =>
+      queue.flatMap((queued) => {
+        const track = byId.get(queued.id);
+        return track ? [{ ...queued, ...track }] : [];
+      });
+    this.queue = reconcile(this.queue);
+    this.originalQueue = reconcile(this.originalQueue);
+    this.queueIndex = this.queue.findIndex((track) => track.id === currentId);
+    this.trackName = this.getCurrentTrack()?.title ?? null;
+    if (currentId && this.queueIndex === -1 && !this.native) {
+      ++this.playbackGeneration;
+      this.audio.pause();
+      this.audio.removeAttribute("src");
+      this.audio.load();
+      this.activeSrc = null;
+    }
+    this.prepareNeighbors();
+    const result = this.syncNativeQueue();
+    this.events.dispatchEvent(new Event("trackchange"));
+    return result;
+  }
+
   loadUrl(url: string, title: string): void {
+    if (this.disposed) return;
+    ++this.playbackGeneration;
     this.switching = true;
     const previous = this.audio;
     const previousSrc = this.activeSrc;
@@ -219,15 +302,34 @@ export class AudioEngine {
     this.events.dispatchEvent(new Event("trackchange"));
   }
 
-  async play() {
-    if (this.native) return this.nativeCommand("play");
-    if (this.volumeContext?.state === "suspended") {
-      await this.volumeContext.resume();
+  private async startPlayback() {
+    if (this.disposed) return;
+    const request = ++this.playbackGeneration;
+    const audio = this.audio;
+    try {
+      if (this.volumeContext?.state === "suspended")
+        await this.volumeContext.resume();
+      if (this.disposed || request !== this.playbackGeneration) return;
+      await audio.play();
+    } catch (cause) {
+      if (this.disposed || request !== this.playbackGeneration) return;
+      throw cause;
     }
-    await this.audio.play();
+  }
+
+  async play() {
+    if (this.disposed) return;
+    if (this.native) return this.nativeCommand("play");
+    try {
+      await this.startPlayback();
+    } catch (cause) {
+      this.reportError("play", cause);
+      throw cause;
+    }
   }
 
   async playTrack(id: string): Promise<void> {
+    if (this.disposed) return;
     const index = this.queue.findIndex((track) => track.id === id);
 
     if (index === -1) return;
@@ -241,18 +343,20 @@ export class AudioEngine {
     this.loadUrl(track.src, track.title);
 
     const selectedAudio = this.audio;
-    const playing = this.play();
+    const playing = this.startPlayback();
     this.prepareNeighbors();
     try {
       await playing;
     } catch (error) {
       // Rapid skips abort the old play promise; that is not a playback error.
-      if (selectedAudio !== this.audio) return;
+      if (this.disposed || selectedAudio !== this.audio) return;
+      this.reportError("playTrack", error);
       throw error;
     }
   }
 
-  toggleShuffle(): void {
+  toggleShuffle() {
+    if (this.disposed) return;
     const currentTrack = this.getCurrentTrack();
 
     this.isShuffle = !this.isShuffle;
@@ -264,35 +368,37 @@ export class AudioEngine {
     );
 
     this.prepareNeighbors();
-    this.syncNativeQueue();
+    const result = this.syncNativeQueue();
     this.events.dispatchEvent(new Event("shufflechange"));
+    return result;
   }
 
   pause() {
+    if (this.disposed) return;
     if (this.native) return this.nativeCommand("pause");
+    ++this.playbackGeneration;
     this.audio.pause();
   }
 
   stop() {
+    if (this.disposed) return;
     if (this.native) {
-      void this.nativeCommand("pause")
-        .then(() => this.nativeCommand("seek", { time: 0 }))
-        .catch(console.error);
-      return;
+      const request = this.nativeCommand("pause").then(() =>
+        this.nativeCommand("seek", { time: 0 }),
+      );
+      void request.catch(() => {});
+      return request;
     }
-    this.audio.pause();
+    this.pause();
     this.audio.currentTime = 0;
   }
 
   repeat() {
-    if (this.native) {
-      void this.nativeCommand("seek", { time: 0 }).catch(console.error);
-      return;
-    }
-    this.audio.currentTime = 0;
+    return this.seek(0);
   }
 
   async next(): Promise<void> {
+    if (this.disposed) return;
     if (this.native) return this.nativeCommand("next");
     const nextIndex = this.queueIndex + 1;
 
@@ -302,6 +408,7 @@ export class AudioEngine {
   }
 
   async previous(): Promise<void> {
+    if (this.disposed) return;
     if (this.native) return this.nativeCommand("previous");
     const previousIndex = this.queueIndex - 1;
 
@@ -311,29 +418,27 @@ export class AudioEngine {
   }
 
   seek(time: number) {
-    if (Number.isFinite(time)) {
+    if (!this.disposed && Number.isFinite(time)) {
       if (this.native) {
-        void this.nativeCommand("seek", { time }).catch(console.error);
-        return;
+        return this.nativeCommand("seek", { time });
       }
       this.audio.currentTime = time;
     }
   }
 
   toggleMute() {
+    if (this.disposed) return;
     if (this.native) {
-      void this.nativeCommand("mute").catch(console.error);
-      return;
+      return this.nativeCommand("mute");
     }
     this.audio.muted = !this.audio.muted;
   }
 
   setVolume(volume: number) {
-    if (!Number.isFinite(volume)) return;
+    if (this.disposed || !Number.isFinite(volume)) return;
     const next = Math.max(0, Math.min(1, volume));
     if (this.native) {
-      void this.nativeCommand("volume", { value: next }).catch(console.error);
-      return;
+      return this.nativeCommand("volume", { value: next });
     }
     if (!this.volumeGain) {
       this.audio.volume = next;
@@ -366,13 +471,16 @@ export class AudioEngine {
     if (this.volumeGain && this.volumeContext) {
       this.volumeGain.gain.value = next;
       if (this.volumeContext.state === "suspended")
-        void this.volumeContext.resume().catch(() => {});
+        void this.volumeContext
+          .resume()
+          .catch((cause) => this.reportError("volume", cause));
     }
     // Some webviews do not emit volumechange for programmatic assignments.
     this.events.dispatchEvent(new Event("volumechange"));
   }
 
   setQueue(tracks: AudioTrack[], selectedId: string): void {
+    if (this.disposed) return;
     const available = new Set(tracks.map((track) => track.src));
     for (const [src, audio] of this.prepared) {
       if (!available.has(src)) {
@@ -396,10 +504,10 @@ export class AudioEngine {
     return selected ? [selected, ...remaining] : remaining;
   }
 
-  setRepeatMode(mode: RepeatMode): void {
+  setRepeatMode(mode: RepeatMode) {
+    if (this.disposed) return;
     if (this.native) {
-      void this.nativeCommand("repeat", { mode }).catch(console.error);
-      return;
+      return this.nativeCommand("repeat", { mode });
     }
     this.repeatMode = mode;
 
@@ -407,6 +515,7 @@ export class AudioEngine {
   }
 
   removeFromQueue(id: string): void {
+    if (this.disposed) return;
     this.originalQueue = this.originalQueue.filter((track) => track.id !== id);
 
     const index = this.queue.findIndex((track) => track.id === id);
@@ -416,6 +525,7 @@ export class AudioEngine {
     this.queue.splice(index, 1);
 
     if (index === this.queueIndex) {
+      ++this.playbackGeneration;
       this.audio.pause();
       this.audio.removeAttribute("src");
       this.audio.load();
@@ -461,6 +571,10 @@ export class AudioEngine {
   }
 
   subscribe(callback: (state: AudioState) => void) {
+    if (this.disposed) {
+      callback(this.getState());
+      return () => {};
+    }
     const update = () => callback(this.getState());
 
     const events = [
@@ -483,28 +597,53 @@ export class AudioEngine {
       this.events.addEventListener(event, update);
     });
 
-    update();
-
-    return () => {
-      events.forEach((event) => {
-        this.events.removeEventListener(event, update);
-      });
+    const unsubscribe = () => {
+      events.forEach((event) => this.events.removeEventListener(event, update));
+      this.subscribers.delete(unsubscribe);
     };
+    this.subscribers.add(unsubscribe);
+    update();
+    return unsubscribe;
   }
 
-  destroy() {
-    if (this.native) void this.nativeCommand("stop").catch(console.error);
+  destroy(): Promise<void> {
+    if (this.disposal) return this.disposal;
+    if (this.disposed) return Promise.resolve();
+    this.disposed = true;
+    this.unsubscribeNative?.();
+    this.unsubscribeNativeErrors?.();
     this.clearPrepared();
     this.audio.pause();
-    this.audio.removeAttribute("src");
-    this.audio.load();
-
+    this.releaseAudio(this.audio);
+    for (const remove of this.mediaListeners.values()) remove();
+    this.mediaListeners.clear();
+    const context = this.volumeContext;
+    this.volumeContext = null;
+    this.volumeGain = null;
     this.queue = [];
     this.originalQueue = [];
     this.queueIndex = -1;
     this.trackName = null;
     this.activeSrc = null;
-
+    this.nativeState = {
+      ...this.nativeState,
+      id: null,
+      isPlaying: false,
+      currentTime: 0,
+    };
     this.events.dispatchEvent(new Event("trackchange"));
+    for (const unsubscribe of this.subscribers) unsubscribe();
+    this.errorListeners.clear();
+    // Stop the owned backend before closing its command/event bridge.
+    const stop = Promise.resolve().then(() => this.native?.command("stop"));
+    this.disposal = Promise.all([
+      stop
+        .catch((cause) => console.error("Audio stop failed:", cause))
+        .finally(() => this.native?.dispose?.()),
+      context?.close(),
+    ])
+      .then(() => {})
+      .catch((cause) => console.error("Audio disposal failed:", cause));
+    return this.disposal;
   }
 }

@@ -1,3 +1,5 @@
+@use "../../../../shared/styles/breakpoints" as viewport;
+
 .form {
   display: flex;
   flex-direction: column;
@@ -18,7 +20,7 @@
   min-width: 0;
 }
 
-@media (max-width: 760px) {
+@include viewport.down(md) {
   .action {
     width: 100%;
   }

@@ -5,7 +5,9 @@ use super::{
 };
 use crate::repository::{Repository, Result};
 use crate::sync::model::{Blob, Snapshot};
-use crate::sync::{Journal, Shared, changed, merge, storage, update};
+use crate::sync::{
+    Journal, Shared, changed, io::with_repository, merge, session::Operation, storage, update,
+};
 use base64::{Engine, engine::general_purpose::STANDARD};
 use serde_json::Value;
 use std::{
@@ -21,12 +23,18 @@ pub async fn transfer(app: tauri::AppHandle, dir: PathBuf, s: Shared) -> Result<
         let rt = s.inner.lock().map_err(|_| "Сеанс недоступен")?;
         (rt.link.clone().ok_or("Нет соединения")?, rt.cancel.clone())
     };
-    let mut journal = {
-        let r = Repository::open(&dir)?;
-        r.get::<Journal>("sync_journal")?
-            .ok_or("Нет плана передачи")?
-    };
-    prepare_local(&dir, &mut journal)?;
+    let prepare_dir = dir.clone();
+    let journal = crate::blocking::run(move || {
+        let mut journal = {
+            let repository = Repository::open(&prepare_dir)?;
+            repository
+                .get::<Journal>("sync_journal")?
+                .ok_or("Нет плана передачи")?
+        };
+        prepare_local(&prepare_dir, &mut journal)?;
+        Ok(journal)
+    })
+    .await?;
     let mut transfer = Transfer {
         app,
         dir,
@@ -41,7 +49,7 @@ pub async fn transfer(app: tauri::AppHandle, dir: PathBuf, s: Shared) -> Result<
 fn prepare_local(dir: &Path, j: &mut Journal) -> Result<()> {
     if j.phase == "review" {
         let base = {
-            let r = Repository::open(&dir)?;
+            let r = Repository::open(dir)?;
             r.get::<Snapshot>(&format!("baseline/{}", j.peer.id))?
         };
         let plan = merge::plan(&j.local, &j.remote, base.as_ref(), &j.decisions)?;
@@ -49,13 +57,19 @@ fn prepare_local(dir: &Path, j: &mut Journal) -> Result<()> {
             return Err("Разрешите все конфликты".into());
         }
         {
-            let mut r = Repository::open(&dir)?;
+            let mut r = Repository::open(dir)?;
             r.ensure_writable()?;
             if r.data.revision != j.local.revision {
                 return Err("Коллекция iPhone изменилась. Выполните сравнение заново.".into());
             }
             storage::check_space(&r, &storage::missing(&r, &j.result)?)?;
             r.transaction(|r| {
+                r.ensure_writable()?;
+                crate::sync::io::check_revision(
+                    r,
+                    j.local.revision,
+                    "Коллекция iPhone изменилась. Выполните сравнение заново.",
+                )?;
                 r.set("sync_lock", &j.id)?;
                 j.phase = "preparing".into();
                 r.set("sync_journal", &j)
@@ -131,14 +145,12 @@ impl Transfer {
 
     async fn copy_assets(&mut self) -> Result<()> {
         self.journal.phase = "prepared".into();
-        {
-            let r = Repository::open(&self.dir)?;
-            r.set("sync_journal", &self.journal)?;
-        }
-        let local_missing = {
-            let r = Repository::open(&self.dir)?;
-            storage::missing(&r, &self.journal.result)?
-        };
+        let journal = self.journal.clone();
+        let local_missing = with_repository(&self.dir, move |r| {
+            r.set("sync_journal", &journal)?;
+            storage::missing(r, &journal.result)
+        })
+        .await?;
         let mut remote_missing = Vec::new();
         for blob in self.journal.result.blobs() {
             let v: Value = call(
@@ -175,10 +187,12 @@ impl Transfer {
     }
 
     async fn receive(&self, blob: &Blob, completed: &mut u64, total: u64) -> Result<()> {
-        let mut offset = {
-            let r = Repository::open(&self.dir)?;
-            storage::offset(&r, &self.journal.id, blob)?
-        };
+        let local_blob = blob.clone();
+        let session = self.journal.id.clone();
+        let mut offset = with_repository(&self.dir, move |r| {
+            storage::offset(r, &session, &local_blob)
+        })
+        .await?;
         *completed += offset;
         while offset < blob.size {
             if cancelled(&self.cancel) {
@@ -196,13 +210,15 @@ impl Transfer {
                 },
             )
             .await?;
-            let bytes = STANDARD
-                .decode(v["bytes"].as_str().ok_or("Некорректный блок")?)
-                .map_err(|_| "Повреждён блок")?;
-            let next = {
-                let r = Repository::open(&self.dir)?;
-                storage::write_block(&r, &self.journal.id, blob, offset, &bytes)?
-            };
+            let local_blob = blob.clone();
+            let session = self.journal.id.clone();
+            let next = with_repository(&self.dir, move |r| {
+                let bytes = STANDARD
+                    .decode(v["bytes"].as_str().ok_or("Некорректный блок")?)
+                    .map_err(|_| "Повреждён блок")?;
+                storage::write_block(r, &session, &local_blob, offset, &bytes)
+            })
+            .await?;
             *completed += next - offset;
             offset = next;
             self.report(*completed, total).await?;
@@ -225,17 +241,18 @@ impl Transfer {
             if cancelled(&self.cancel) {
                 return Err("Передача приостановлена. Продолжите вручную.".into());
             }
-            let bytes = {
-                let r = Repository::open(&self.dir)?;
-                storage::read_block(&r, blob, offset)?
-            };
+            let local_blob = blob.clone();
+            let bytes = with_repository(&self.dir, move |r| {
+                Ok(STANDARD.encode(storage::read_block(r, &local_blob, offset)?))
+            })
+            .await?;
             let v: Value = call(
                 &self.link,
                 &Request::Write {
                     id: self.journal.id.clone(),
                     blob: blob.clone(),
                     offset,
-                    bytes: STANDARD.encode(bytes),
+                    bytes,
                 },
             )
             .await?;
@@ -270,15 +287,13 @@ impl Transfer {
             v.stage = "confirming".into();
             v.message = Some("Подтверждаем результат на обоих устройствах".into());
         });
-        {
-            let mut r = Repository::open(&self.dir)?;
-            storage::apply(
-                &mut r,
-                &self.journal.id,
-                &self.journal.result,
-                &self.journal.peer.id,
-            )?;
-        }
+        let result = self.journal.result.clone();
+        let session = self.journal.id.clone();
+        let peer = self.journal.peer.id.clone();
+        with_repository(&self.dir, move |r| {
+            storage::apply(r, &session, &result, &peer)
+        })
+        .await?;
         changed(&self.app);
         if !remote_confirmed {
             let _: Value = call(
@@ -289,10 +304,9 @@ impl Transfer {
             )
             .await?;
         }
-        {
-            let mut r = Repository::open(&self.dir)?;
-            storage::confirm(&mut r, &self.journal.id, &self.journal.peer.id)?;
-        }
+        let session = self.journal.id.clone();
+        let peer = self.journal.peer.id.clone();
+        with_repository(&self.dir, move |r| storage::confirm(r, &session, &peer)).await?;
         update(&self.app, &self.service, |v| {
             v.stage = "completed".into();
             v.completed = v.total;
@@ -309,44 +323,63 @@ fn cancelled(flag: &Arc<AtomicBool>) -> bool {
     flag.load(Ordering::SeqCst)
 }
 pub async fn cancel(app: tauri::AppHandle, dir: PathBuf, s: Shared) -> Result<()> {
-    let (running, link) = {
-        let rt = s.inner.lock().map_err(|_| "Сеанс недоступен")?;
-        if matches!(rt.view.stage.as_str(), "applying" | "confirming") {
-            return Err("Дождитесь подтверждения результата".into());
-        }
-        rt.cancel.store(true, Ordering::SeqCst);
-        (rt.running, rt.link.clone())
-    };
-    if running {
+    let Some(_operation) = Operation::cancellation(&s)? else {
         return Ok(());
-    }
-    let j = {
-        let r = Repository::open(&dir)?;
-        r.get::<Journal>("sync_journal")?
     };
-    if link.is_none()
-        && s.inner
-            .lock()
-            .map_err(|_| "Сеанс недоступен")?
-            .host
-            .is_some()
-        && j.is_some()
-    {
-        stop_host(&s);
-        update(&app, &s, |v| {
-            v.stage = "interrupted".into();
-            v.message = Some(
+    let hosting = s
+        .inner
+        .lock()
+        .map_err(|_| "Сеанс недоступен")?
+        .host
+        .is_some();
+    if hosting {
+        let stopping = s.clone();
+        crate::blocking::run(move || {
+            stop_host(&stopping);
+            Ok(())
+        })
+        .await?;
+        let (pending, locked) = with_repository(&dir, |r| {
+            Ok((
+                r.get::<Journal>("sync_journal")?,
+                r.get::<String>("sync_lock")?.is_some(),
+            ))
+        })
+        .await?;
+        {
+            s.inner.lock().map_err(|_| "Сеанс недоступен")?.link = None;
+        }
+        update(&app, &s, |view| {
+            view.stage = if pending.is_some() || locked {
+                "interrupted"
+            } else {
+                "cancelled"
+            }
+            .into();
+            view.locked = locked
+                || pending
+                    .as_ref()
+                    .is_some_and(|journal| journal.phase != "review");
+            if let Some(journal) = pending {
+                view.session_id = journal.id;
+                view.peer_name = Some(journal.peer.name);
+            }
+            view.qr = None;
+            view.qr_svg = None;
+            view.message = Some(
                 "Соединение остановлено. Подготовьте компьютер заново и продолжите на iPhone."
                     .into(),
             );
         });
         return Ok(());
     }
+    let link = s.inner.lock().map_err(|_| "Сеанс недоступен")?.link.clone();
+    let j = with_repository(&dir, |r| r.get::<Journal>("sync_journal")).await?;
     if let Some(j) = j {
-        if j.phase == "applied" || {
-            let r = Repository::open(&dir)?;
-            storage::is_applied(&r, &j.id)?
-        } {
+        let session = j.id.clone();
+        if j.phase == "applied"
+            || with_repository(&dir, move |r| storage::is_applied(r, &session)).await?
+        {
             return Err("Изменения уже применены. Продолжите подтверждение.".into());
         }
         if j.phase != "review" {
@@ -359,13 +392,24 @@ pub async fn cancel(app: tauri::AppHandle, dir: PathBuf, s: Shared) -> Result<()
                 let _: Value = call(&link, &Request::Cancel { id: j.id.clone() }).await?;
             }
         }
-        let r = Repository::open(&dir)?;
-        r.remove("sync_journal")?;
-        if r.get::<String>("sync_lock")?.as_deref() == Some(&j.id) {
-            r.remove("sync_lock")?;
-        }
+        with_repository(&dir, move |r| storage::cancel(r, &j.id, &j.peer.id)).await?;
+    } else {
+        with_repository(&dir, |r| {
+            if r.get::<String>("sync_lock")?.is_some() {
+                return Err(
+                    "Сохранена блокировка без журнала. Необходимо восстановление сеанса.".into(),
+                );
+            }
+            Ok(())
+        })
+        .await?;
     }
-    stop_host(&s);
+    let stopping = s.clone();
+    crate::blocking::run(move || {
+        stop_host(&stopping);
+        Ok(())
+    })
+    .await?;
     {
         let mut rt = s.inner.lock().map_err(|_| "Сеанс недоступен")?;
         rt.link = None;
