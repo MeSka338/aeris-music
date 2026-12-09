@@ -1,7 +1,7 @@
 import { AppIcon } from "@/shared/ui/AppIcon";
 import {
   categories,
-  pages,
+  type PageLink,
   type Page,
   type View,
   type Category,
@@ -10,6 +10,7 @@ import type { Playlist } from "../../model/types";
 import s from "./DesktopNavigation.module.scss";
 type Props = {
   page: Page;
+  pages: PageLink[];
   view: View;
   playlists: Playlist[];
   onNavigate: (page: Page) => void;
@@ -18,6 +19,7 @@ type Props = {
 };
 export function DesktopNavigation({
   page,
+  pages,
   view,
   playlists,
   onNavigate,

@@ -27,6 +27,7 @@ export function AppDialog({
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const dismiss = useSheetDismiss(ref, swipeToClose, onClose);
+  const requestClose = swipeToClose ? dismiss.requestClose : onClose;
   const [position, setPosition] = useState<CSSProperties>();
   useEffect(() => {
     const dialog = ref.current!;
@@ -86,13 +87,15 @@ export function AppDialog({
           : {}),
       }}
       className={`${full ? s.fullDialog : s.sheet} ${position ? s.anchoredDialog : ""} ${className}`}
+      data-swipe-to-close={swipeToClose || undefined}
+      data-closing={dismiss.closing || undefined}
       aria-label={title}
       onCancel={(event) => {
         event.preventDefault();
-        onClose();
+        requestClose();
       }}
       onClick={(event) => {
-        if (event.target === event.currentTarget) onClose();
+        if (event.target === event.currentTarget) requestClose();
       }}
     >
       <div className={s.dialogBody}>
@@ -100,7 +103,7 @@ export function AppDialog({
           <h2>{title}</h2>
           <button
             className={s.iconButton}
-            onClick={onClose}
+            onClick={requestClose}
             aria-label="Закрыть"
           >
             <AppIcon name={full ? "down" : "close"} />

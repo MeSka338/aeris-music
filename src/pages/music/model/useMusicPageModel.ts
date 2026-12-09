@@ -10,7 +10,7 @@ import { useSyncSession } from "@/entities/sync-session";
 import { useTrackSelection } from "@/features/select-tracks";
 import { useCollections } from "./useCollections";
 import type { Sheet } from "./types";
-import type { Page, Category, View } from "./navigation";
+import { getPages, type Page, type Category, type View } from "./navigation";
 import {
   selectVisibleTracks,
   selectGroups,
@@ -21,6 +21,7 @@ import {
 } from "./librarySelectors";
 
 export function useMusicPageModel() {
+  const pages = getPages();
   const library = useMusicLibrary();
   const { session: syncSession } = useSyncSession();
   const collections = useCollections();
@@ -58,6 +59,7 @@ export function useMusicPageModel() {
         return;
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
         event.preventDefault();
+        if (page !== "library") navigate("library");
         setSearchOpen(true);
         searchInput.current?.focus();
       }
@@ -92,6 +94,7 @@ export function useMusicPageModel() {
     return () => window.removeEventListener("keydown", onKeyDown);
   });
   const navigate = (next: Page) => {
+    if (!pages.some((item) => item.id === next)) return;
     setPage(next);
     setQuery("");
     setSearchOpen(false);
@@ -192,6 +195,7 @@ export function useMusicPageModel() {
     collections,
     audio,
     page,
+    pages,
     view,
     query,
     setQuery,

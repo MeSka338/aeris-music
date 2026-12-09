@@ -180,6 +180,37 @@ const fixtures = Array.from({ length: 24 }, (_, i) => ({
     .getByRole("button", { name: "Открыть плеер: Midnight City", exact: true })
     .filter({ visible: true })
     .click();
+  const openingDialog = page.getByRole("dialog");
+  assert.ok(
+    await openingDialog.evaluate((element) =>
+      element
+        .getAnimations()
+        .some((animation) =>
+          animation.animationName?.includes("expand-player"),
+        ),
+    ),
+    "expanded player slides up on opening",
+  );
+  await openingDialog.evaluate((element) =>
+    Promise.all(element.getAnimations().map((animation) => animation.finished)),
+  );
+  await openingDialog
+    .getByRole("button", { name: "Закрыть", exact: true })
+    .click();
+  assert.equal(
+    await openingDialog.count(),
+    1,
+    "chevron close keeps player mounted during exit",
+  );
+  assert.equal(await openingDialog.getAttribute("data-closing"), "true");
+  await openingDialog.waitFor({ state: "hidden" });
+  await page
+    .getByRole("button", { name: "Открыть плеер: Midnight City", exact: true })
+    .filter({ visible: true })
+    .click();
+  await openingDialog.evaluate((element) =>
+    Promise.all(element.getAnimations().map((animation) => animation.finished)),
+  );
   await drag(
     page
       .getByRole("dialog")
@@ -271,10 +302,10 @@ const fixtures = Array.from({ length: 24 }, (_, i) => ({
   async function dialogArtworkCount() {
     return page
       .getByRole("dialog")
-      .locator('[class*="playerArtwork"] img')
+      .locator('[class*="playerArtwork"] [aria-hidden="false"] img')
       .count();
   }
-  async function swipeOn(locator, dx, dy) {
+  async function swipeOn(locator, dx, dy, duringDrag) {
     const rect = await locator.boundingBox();
     const x = rect.x + rect.width / 2,
       y = rect.y + rect.height / 2;
@@ -288,6 +319,7 @@ const fixtures = Array.from({ length: 24 }, (_, i) => ({
         touchPoints: [{ x: x + (dx * step) / 8, y: y + (dy * step) / 8 }],
       });
     }
+    if (duringDrag) await duringDrag();
     await cdp.send("Input.dispatchTouchEvent", {
       type: "touchEnd",
       touchPoints: [],
@@ -314,11 +346,37 @@ const fixtures = Array.from({ length: 24 }, (_, i) => ({
     [],
     "vertical motion on seek must never commit",
   );
-  await swipeOn(art(), -110, 0);
+  await swipeOn(art(), -110, 0, async () => {
+    const viewport = await art().boundingBox();
+    const incoming = await art()
+      .locator('[class*="slideRail"] > [aria-hidden="true"]')
+      .last()
+      .boundingBox();
+    assert.ok(
+      incoming.x < viewport.x + viewport.width,
+      "next artwork enters during drag",
+    );
+    assert.ok(
+      incoming.x > viewport.x,
+      "current and next artwork share the viewport",
+    );
+    await dialog.getByRole("heading", { name: "Intro", exact: true }).waitFor();
+  });
   await dialog
     .getByRole("heading", { name: "Sunset Lover", exact: true })
     .waitFor();
-  await swipeOn(art(), 110, 0);
+  await swipeOn(art(), 110, 0, async () => {
+    const viewport = await art().boundingBox();
+    const incoming = await art()
+      .locator('[class*="slideRail"] > [aria-hidden="true"]')
+      .first()
+      .boundingBox();
+    assert.ok(incoming.x < viewport.x, "previous artwork enters from the left");
+    assert.ok(
+      incoming.x + incoming.width > viewport.x,
+      "previous artwork is visible during drag",
+    );
+  });
   await dialog.getByRole("heading", { name: "Intro", exact: true }).waitFor();
   await swipeOn(art(), 0, 48);
   assert.equal(await dialog.count(), 1, "short vertical drag springs back");
@@ -335,7 +393,7 @@ const fixtures = Array.from({ length: 24 }, (_, i) => ({
   await page.waitForFunction(
     () => document.querySelector("dialog").scrollTop > 0,
   );
-  await swipeOn(dialog.locator('[class*="playerTitle"]'), 0, 130);
+  await swipeOn(dialog.locator('[class*="titleViewport"]'), 0, 130);
   assert.equal(
     await dialog.count(),
     1,
@@ -353,7 +411,23 @@ const fixtures = Array.from({ length: 24 }, (_, i) => ({
   );
   await dialog.waitFor({ state: "hidden" });
   const mini = page.locator('[class*="miniPlayer"]').filter({ visible: true });
-  await swipeOn(mini, -100, 0);
+  await swipeOn(mini, -100, 0, async () => {
+    const viewport = await mini
+      .locator('[class*="miniViewport"]')
+      .boundingBox();
+    const incoming = await mini
+      .locator('[class*="slideRail"] > [aria-hidden="true"]')
+      .last()
+      .boundingBox();
+    assert.ok(
+      incoming.x < viewport.x + viewport.width,
+      "next mini track enters during drag",
+    );
+    assert.ok(
+      incoming.x > viewport.x,
+      "mini track slides alongside the current track",
+    );
+  });
   await page
     .getByRole("button", { name: "Открыть плеер: Sunset Lover", exact: true })
     .filter({ visible: true })

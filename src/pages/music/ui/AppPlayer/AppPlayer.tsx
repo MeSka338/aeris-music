@@ -1,5 +1,5 @@
 import { useSyncSession } from "@/entities/sync-session";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import {
   audioEngine,
   registerMediaControls,
@@ -7,9 +7,10 @@ import {
   useAudioState,
   useTrackCoverUrl,
   preloadTrackCover,
+  type Track,
 } from "@/entities/track";
 
-import { useSwipeGesture } from "@/shared/lib/hooks";
+import { useTrackSlider } from "./useTrackSlider";
 import { SeekControl } from "@/features/seek-track";
 import { RangeSlider } from "@/shared/ui/RangeSlider";
 import { AppIcon, type AppIconName } from "@/shared/ui/AppIcon";
@@ -52,7 +53,7 @@ export function AppPlayer({
   );
   const run = (action: () => void | Promise<void>) => {
     setPlaybackError(null);
-    void Promise.resolve()
+    return Promise.resolve()
       .then(action)
       .catch(() => {
         const message =
@@ -61,53 +62,20 @@ export function AppPlayer({
         onError(message);
       });
   };
-  const miniInfoRef = useRef<HTMLButtonElement>(null);
-  const artworkRef = useRef<HTMLDivElement>(null);
-  const titleRef = useRef<HTMLDivElement>(null);
-  const lastTrackId = useRef(track?.id);
-  const directionRef = useRef(-1);
-  const skip = (direction: number) => {
-    directionRef.current = direction;
+  const queue = audioEngine.getQueue();
+  const index = queue.findIndex((item) => item.id === track?.id);
+  const queueLength = queue.length;
+  const previous = queue[index - 1];
+  const next = queue[index + 1];
+  const skip = (direction: number) =>
     run(() => (direction < 0 ? audioEngine.next() : audioEngine.previous()));
-  };
-  const swipe = useSwipeGesture({
-    axis: "x",
-    drag: true,
-    onSwipe: skip,
+  const swipe = useTrackSlider({
+    trackId: track?.id,
+    canPrevious: !!previous,
+    canNext: !!next,
+    onSkip: skip,
   });
-  useLayoutEffect(() => {
-    if (
-      lastTrackId.current &&
-      track?.id !== lastTrackId.current &&
-      !matchMedia("(prefers-reduced-motion: reduce)").matches
-    ) {
-      for (const element of [
-        miniInfoRef.current,
-        artworkRef.current,
-        titleRef.current,
-      ]) {
-        if (!element) continue;
-        element.getAnimations().forEach((animation) => animation.cancel());
-        element.animate(
-          [
-            {
-              transform: `translateX(${-directionRef.current * 90}px)`,
-              opacity: 0,
-            },
-            { transform: "translateX(0)", opacity: 1 },
-          ],
-          { duration: 280, easing: "cubic-bezier(0.22, 1, 0.36, 1)" },
-        );
-      }
-    }
-    lastTrackId.current = track?.id;
-  }, [track?.id]);
-  const swipeStyle = {
-    transform: `translateX(${swipe.offset}px)`,
-    transition: swipe.offset
-      ? "none"
-      : "transform 320ms cubic-bezier(0.22, 1.4, 0.36, 1)",
-  };
+  const slides = [previous, track, next];
   useEffect(() => {
     const queue = audioEngine.getQueue();
     const index = queue.findIndex((item) => item.id === track?.id);
@@ -125,8 +93,6 @@ export function AppPlayer({
         </span>
       </div>
     );
-  const index = audioEngine.getQueue().findIndex((t) => t.id === track.id);
-  const queueLength = audioEngine.getQueue().length;
   const toggle = () =>
     run(() => (state.isPlaying ? audioEngine.pause() : audioEngine.play()));
   const control = (
@@ -254,19 +220,35 @@ export function AppPlayer({
         </div>
       </div>
       <div className={s.miniPlayer} {...swipe.handlers}>
-        <button
-          ref={miniInfoRef}
-          style={swipeStyle}
-          className={s.miniInfo}
-          onClick={() => setExpanded(true)}
-          aria-label={`Открыть плеер: ${track.title}`}
-        >
-          <span className={s.miniCover}>{art}</span>
-          <span className={s.trackText}>
-            <strong>{track.title}</strong>
-            <small>{track.artist || "Неизвестный исполнитель"}</small>
-          </span>
-        </button>
+        <div className={s.miniViewport}>
+          <div ref={swipe.miniRef} style={swipe.style} className={s.slideRail}>
+            {slides.map((item, position) => (
+              <div
+                key={position}
+                className={s.slide}
+                style={{ left: `${(position - 1) * 100}%` }}
+                aria-hidden={position !== 1}
+                inert={position !== 1}
+              >
+                {item && (
+                  <button
+                    className={s.miniInfo}
+                    onClick={() => setExpanded(true)}
+                    aria-label={`Открыть плеер: ${item.title}`}
+                  >
+                    <span className={s.miniCover}>
+                      <SlideArtwork track={item} />
+                    </span>
+                    <span className={s.trackText}>
+                      <strong>{item.title}</strong>
+                      <small>{item.artist || "Неизвестный исполнитель"}</small>
+                    </span>
+                  </button>
+                )}
+              </div>
+            ))}
+          </div>
+        </div>
         {control(
           state.isPlaying ? "pause" : "play",
           state.isPlaying ? "Пауза" : "Воспроизвести",
@@ -297,25 +279,56 @@ export function AppPlayer({
                 {playbackError}
               </p>
             )}
-            <div
-              ref={artworkRef}
-              style={swipeStyle}
-              className={s.playerArtwork}
-            >
-              {art}
-            </div>
-            <div ref={titleRef} style={swipeStyle} className={s.playerTitle}>
-              <div>
-                <h1>{track.title}</h1>
-                <p>{track.artist || "Неизвестный исполнитель"}</p>
-                {track.album && <small>{track.album}</small>}
+            <div className={s.playerArtwork}>
+              <div
+                ref={swipe.artworkRef}
+                style={swipe.style}
+                className={s.slideRail}
+              >
+                {slides.map((item, position) => (
+                  <div
+                    key={position}
+                    className={s.slide}
+                    style={{ left: `${(position - 1) * 100}%` }}
+                    aria-hidden={position !== 1}
+                  >
+                    {item && <SlideArtwork track={item} />}
+                  </div>
+                ))}
               </div>
-              {control(
-                "heart",
-                "В избранное",
-                () => onFavorite(track.id),
-                favorites.includes(track.id),
-              )}
+            </div>
+            <div className={s.titleViewport}>
+              <div
+                ref={swipe.titleRef}
+                style={swipe.style}
+                className={s.slideRail}
+              >
+                {slides.map((item, position) => (
+                  <div
+                    key={position}
+                    className={s.slide}
+                    style={{ left: `${(position - 1) * 100}%` }}
+                    aria-hidden={position !== 1}
+                    inert={position !== 1}
+                  >
+                    {item && (
+                      <div className={s.playerTitle}>
+                        <div>
+                          <h1>{item.title}</h1>
+                          <p>{item.artist || "Неизвестный исполнитель"}</p>
+                          {item.album && <small>{item.album}</small>}
+                        </div>
+                        {control(
+                          "heart",
+                          "В избранное",
+                          () => onFavorite(item.id),
+                          favorites.includes(item.id),
+                        )}
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
             </div>
             <SeekControl
               key={track.id}
@@ -395,5 +408,14 @@ export function AppPlayer({
         </AppDialog>
       )}
     </>
+  );
+}
+
+function SlideArtwork({ track }: { track: Track }) {
+  const cover = useTrackCoverUrl(track);
+  return cover ? (
+    <img src={cover} alt="" draggable={false} />
+  ) : (
+    <AppIcon name="music" />
   );
 }

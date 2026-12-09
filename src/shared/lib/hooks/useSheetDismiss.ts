@@ -1,4 +1,10 @@
-import { useEffect, useRef, useState, type RefObject } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type RefObject,
+} from "react";
 
 /** Let upward gestures scroll natively; intercept only a pull down at the top. */
 export function useSheetDismiss(
@@ -9,8 +15,23 @@ export function useSheetDismiss(
   const [offset, setOffset] = useState(0);
   const [dragging, setDragging] = useState(false);
   const [closing, setClosing] = useState(false);
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const closingRef = useRef(false);
   const close = useRef(onClose);
   close.current = onClose;
+  const requestClose = useCallback(() => {
+    if (closingRef.current) return;
+    closingRef.current = true;
+    if (!enabled || matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      close.current();
+      return;
+    }
+    setDragging(false);
+    setClosing(true);
+    setOffset(window.innerHeight);
+    timer.current = setTimeout(() => close.current(), 240);
+  }, [enabled]);
+  useEffect(() => () => clearTimeout(timer.current), []);
   useEffect(() => {
     const element = ref.current;
     if (!element || !enabled) return;
@@ -20,9 +41,9 @@ export function useSheetDismiss(
       mode: "pending" | "dismiss" | "scroll";
       distance: number;
     } | null = null;
-    let timer: ReturnType<typeof setTimeout> | undefined;
     const start = (event: TouchEvent) => {
       if (
+        closingRef.current ||
         event.touches.length !== 1 ||
         (event.target as Element).closest(
           "input, textarea, select, [role=slider]",
@@ -38,7 +59,7 @@ export function useSheetDismiss(
       };
     };
     const move = (event: TouchEvent) => {
-      if (!gesture || event.touches.length !== 1) return;
+      if (closingRef.current || !gesture || event.touches.length !== 1) return;
       const dx = event.touches[0].clientX - gesture.x;
       const dy = event.touches[0].clientY - gesture.y;
       if (
@@ -60,17 +81,12 @@ export function useSheetDismiss(
       const dismiss = gesture?.mode === "dismiss" && gesture.distance >= 100;
       gesture = null;
       setDragging(false);
-      if (dismiss) {
-        if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
-          close.current();
-          return;
-        }
-        setClosing(true);
-        setOffset(window.innerHeight);
-        timer = setTimeout(() => close.current(), 240);
-      } else setOffset(0);
+      if (closingRef.current) return;
+      if (dismiss) requestClose();
+      else setOffset(0);
     };
     const cancel = () => {
+      if (closingRef.current) return;
       gesture = null;
       setDragging(false);
       setOffset(0);
@@ -80,12 +96,11 @@ export function useSheetDismiss(
     element.addEventListener("touchend", end);
     element.addEventListener("touchcancel", cancel);
     return () => {
-      clearTimeout(timer);
       element.removeEventListener("touchstart", start);
       element.removeEventListener("touchmove", move);
       element.removeEventListener("touchend", end);
       element.removeEventListener("touchcancel", cancel);
     };
-  }, [ref, enabled]);
-  return { offset, dragging, closing };
+  }, [ref, enabled, requestClose]);
+  return { offset, dragging, closing, requestClose };
 }

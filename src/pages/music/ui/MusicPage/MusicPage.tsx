@@ -8,8 +8,9 @@ import { EmptyState } from "@/shared/ui/EmptyState";
 import { LibraryActions } from "../LibraryActions";
 import { AppPlayer } from "../AppPlayer";
 import { SyncButton } from "@/widgets/library-sync";
+import { MusicDownloader } from "@/widgets/music-downloader";
 import { DesktopNavigation } from "../DesktopNavigation";
-import { categories, pages } from "../../model/navigation";
+import { categories } from "../../model/navigation";
 import { formatTime } from "@/shared/lib/format";
 import s from "./MusicPage.module.scss";
 
@@ -20,6 +21,7 @@ export function MusicPage() {
     collections,
     audio,
     page,
+    pages,
     view,
     query,
     setQuery,
@@ -138,6 +140,7 @@ export function MusicPage() {
     <div className={s.app}>
       <DesktopNavigation
         page={page}
+        pages={pages}
         view={view}
         playlists={collections.playlists}
         onNavigate={navigate}
@@ -166,20 +169,25 @@ export function MusicPage() {
           <img src="/aeris-logo.svg" alt="" />
           aeris music
         </button>
-        <button
-          className={s.iconButton}
-          data-mobile-search
-          aria-label={searchOpen ? "Закрыть поиск" : "Поиск"}
-          aria-expanded={searchOpen}
-          onClick={() => {
-            setSearchOpen(!searchOpen);
-            setQuery("");
-          }}
-        >
-          <AppIcon name={searchOpen ? "close" : "search"} />
-        </button>
+        {page === "library" && (
+          <button
+            className={s.iconButton}
+            data-mobile-search
+            aria-label={searchOpen ? "Закрыть поиск" : "Поиск"}
+            aria-expanded={searchOpen}
+            onClick={() => {
+              setSearchOpen(!searchOpen);
+              setQuery("");
+            }}
+          >
+            <AppIcon name={searchOpen ? "close" : "search"} />
+          </button>
+        )}
       </header>
-      <div className={`${s.search} ${!searchOpen ? s.searchCollapsed : ""}`}>
+      <div
+        hidden={page !== "library"}
+        className={`${s.search} ${!searchOpen ? s.searchCollapsed : ""}`}
+      >
         <AppIcon name="search" />
         <input
           ref={searchInput}
@@ -224,7 +232,7 @@ export function MusicPage() {
             {error || library.error || collections.error}
           </Alert>
         )}
-        <div>
+        <div hidden={page !== "library"}>
           <section className={s.intro}>
             {view.category === "all" ? (
               <span className={s.eyebrow}>ВАША МУЗЫКА. ВАШ МОМЕНТ.</span>
@@ -460,6 +468,15 @@ export function MusicPage() {
             />
           )}
         </div>
+        {pages.some((item) => item.id === "downloads") && (
+          <div className={s.downloads} hidden={page !== "downloads"}>
+            <MusicDownloader
+              isActive={page === "downloads"}
+              libraryLocked={syncSession.locked}
+              onLibraryChange={library.reload}
+            />
+          </div>
+        )}
       </main>
       <footer className={s.dock}>
         <AppPlayer
@@ -468,6 +485,20 @@ export function MusicPage() {
           onActions={openPlayerActions}
           onError={setError}
         />
+        {pages.length > 1 && (
+          <nav className={s.navigation} aria-label="Главная навигация">
+            {pages.map((item) => (
+              <button
+                key={item.id}
+                aria-current={page === item.id ? "page" : undefined}
+                onClick={() => navigate(item.id)}
+              >
+                <AppIcon name={item.icon} />
+                {item.label}
+              </button>
+            ))}
+          </nav>
+        )}
       </footer>
       {importOpen && (
         <AddMusicModal

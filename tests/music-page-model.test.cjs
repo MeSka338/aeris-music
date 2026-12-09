@@ -4,7 +4,10 @@ const { createLoader } = require("./helpers/load-typescript.cjs");
 const { createHookHarness } = require("./helpers/hook-harness.cjs");
 const plain = (value) => JSON.parse(JSON.stringify(value));
 
-function setup({ native = false } = {}) {
+function setup({
+  native = false,
+  device = { userAgent: "Chrome", platform: "MacIntel", maxTouchPoints: 0 },
+} = {}) {
   const hooks = createHookHarness();
   const listeners = new Set();
   const calls = [];
@@ -88,6 +91,7 @@ function setup({ native = false } = {}) {
         removeEventListener: (name, listener) => listeners.delete(listener),
       },
       document: { querySelector: () => dialog },
+      navigator: device,
     },
   );
   const selection = load(
@@ -312,3 +316,53 @@ test("playlist form and player actions preserve names, bulk IDs and queue fallba
   assert.equal(app.render().editing, null);
   assert.deepEqual(app.calls, [["update", "a"]]);
 });
+
+test("desktop downloads navigation restores its scroll and Ctrl K returns to library search", () => {
+  const app = setup();
+  let model = app.render();
+  const content = { scrollTop: 0 };
+  model.content.current = content;
+  app.hooks.flushEffects();
+  assert.ok(model.pages.some((item) => item.id === "downloads"));
+  model.rememberScroll(80);
+  model.navigate("downloads");
+  model = app.render();
+  app.hooks.flushEffects();
+  assert.equal(model.page, "downloads");
+  assert.equal(content.scrollTop, 0);
+  model.rememberScroll(140);
+  model.navigate("library");
+  model = app.render();
+  app.hooks.flushEffects();
+  assert.equal(content.scrollTop, 80);
+  model.navigate("downloads");
+  app.render();
+  app.hooks.flushEffects();
+  assert.equal(content.scrollTop, 140);
+  app.key({ key: "k", ctrlKey: true });
+  model = app.render();
+  assert.equal(model.page, "library");
+  assert.equal(model.searchOpen, true);
+  app.hooks.unmount();
+});
+
+for (const device of [
+  { userAgent: "iPhone", platform: "iPhone", maxTouchPoints: 5 },
+  { userAgent: "iPad", platform: "iPad", maxTouchPoints: 5 },
+  {
+    userAgent: "Mozilla/5.0 Macintosh",
+    platform: "MacIntel",
+    maxTouchPoints: 5,
+  },
+])
+  test(`iOS hides downloads and rejects direct navigation (${device.platform}, ${device.userAgent})`, () => {
+    const app = setup({ device });
+    let model = app.render();
+    assert.deepEqual(
+      Array.from(model.pages, (item) => item.id),
+      ["library"],
+    );
+    model.navigate("downloads");
+    model = app.render();
+    assert.equal(model.page, "library");
+  });

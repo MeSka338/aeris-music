@@ -76,6 +76,23 @@
     animation: rise 0.2s ease-out;
   }
 
+  .fullDialog[open][data-swipe-to-close="true"] {
+    animation: expand-player 360ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .fullDialog[open][data-swipe-to-close="true"][data-closing="true"] {
+    animation: none;
+  }
+
+  @keyframes expand-player {
+    from {
+      transform: translateY(100dvh);
+    }
+    to {
+      transform: translateY(0);
+    }
+  }
+
   @keyframes rise {
     from {
       transform: translateY(28px);

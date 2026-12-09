@@ -6,12 +6,14 @@ export function useSwipeGesture({
   onSwipe,
   threshold = 64,
   drag = false,
+  dragScale = 0.65,
   enabled = true,
 }: {
   axis: "x" | "y";
   onSwipe: (direction: number) => void;
   threshold?: number;
   drag?: boolean;
+  dragScale?: number;
   enabled?: boolean;
 }) {
   const start = useRef<{
@@ -64,7 +66,7 @@ export function useSwipeGesture({
           event.currentTarget.setPointerCapture(event.pointerId);
         }
         suppressClick.current = true;
-        if (drag) setOffset(distance * 0.65);
+        if (drag) setOffset(distance * dragScale);
       },
       onPointerUp(event: PointerEvent<HTMLElement>) {
         const origin = start.current;
